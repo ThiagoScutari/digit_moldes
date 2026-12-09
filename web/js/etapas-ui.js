@@ -6,29 +6,45 @@ const CLASSE = { pendente: "et-opc", em_andamento: "et-and", concluida: "et-ok",
 export const nomeStatus = (s) => STATUS[s] || s;
 export const etiquetaStatusEtapa = (s) => h("span", { class: `etiqueta ${CLASSE[s] || "et-opc"}` }, nomeStatus(s));
 
-// Pergunta o que falta para mover (responsável, NF) e move. Devolve o detalhe novo da referência ou null.
-export function mover(cod, destino, catalogo, atual = {}) {
+// Pergunta o destino (se não veio), o responsável e a NF, e move. Devolve o detalhe novo ou null.
+export function mover(cod, destino, catalogo, atual = {}, destinos = null) {
   return new Promise((resolve) => {
-    const pede = destino.responsavel !== "registro";
-    const pessoas = catalogo.pessoas.filter((p) => p.ativo && (destino.responsavel !== "interno" || p.tipo === "interno"));
-    const sel = h("select", { required: true, style: "width:100%" }, h("option", { value: "" }, "Escolha…"),
-      ...pessoas.map((p) => h("option", { value: p.id, selected: p.id === atual.pessoa_id }, `${p.nome}${p.tipo === "externo" ? " (externo)" : ""}`)));
+    const sel = h("select", { style: "width:100%" });
     const nf = h("input", { placeholder: "ex. 4512", style: "width:100%" });
+    const campoPessoa = h("label", { class: "campo" }, h("span"), sel);
+    const campoNf = h("label", { class: "campo" }, "Nota fiscal (opcional)", nf);
+    const nota = h("p", { class: "pequeno suave", style: "margin:0" }, "Registra a data e a hora de agora e quem registrou.");
+    const titulo = h("h2", { style: "font-size:19px" });
     const erro = h("p", { class: "erro", hidden: true, role: "alert" });
     const ok = h("button", { class: "btn btn-pri btn-sm", type: "submit" }, "Mover");
-    const form = h("form", { method: "dialog", class: "dialogo-corpo" },
-      h("h2", { style: "font-size:19px" }, `${cod} → ${destino.nome}`),
-      pede ? h("label", { class: "campo" }, destino.responsavel === "interno" ? "Responsável (só internos)" : "Responsável", sel)
-        : h("p", { class: "pequeno suave", style: "margin:0" }, "Registra a data e a hora de agora e quem registrou."),
-      destino.codigo === "faturado" ? h("label", { class: "campo" }, "Nota fiscal (opcional)", nf) : null,
-      erro,
+    const escolha = destinos ? h("select", { style: "width:100%" }, h("option", { value: "" }, "Escolha a etapa…"),
+      ...destinos.map((d) => h("option", { value: d.codigo }, `${d.ordem} · ${d.nome}${d.pode_pular ? " (pode pular)" : ""}`))) : null;
+    function ajustar() {
+      const d = destino;
+      titulo.textContent = d ? `${cod} → ${d.nome}` : `Mover ${cod}`;
+      const pede = d && d.responsavel !== "registro";
+      campoPessoa.hidden = !pede; nota.hidden = !d || pede; campoNf.hidden = !d || d.codigo !== "faturado";
+      if (pede) {
+        campoPessoa.firstChild.textContent = d.responsavel === "interno" ? "Responsável (só internos)" : "Responsável";
+        const pessoas = catalogo.pessoas.filter((p) => p.ativo && (d.responsavel !== "interno" || p.tipo === "interno"));
+        sel.replaceChildren(h("option", { value: "" }, "Escolha…"),
+          ...pessoas.map((p) => h("option", { value: p.id, selected: p.id === atual.pessoa_id }, `${p.nome}${p.tipo === "externo" ? " (externo)" : ""}`)));
+      }
+      ok.disabled = !d; erro.hidden = true;
+    }
+    if (escolha) escolha.addEventListener("change", () => { destino = destinos.find((x) => x.codigo === escolha.value) || null; ajustar(); });
+    const form = h("form", { class: "dialogo-corpo" }, titulo,
+      escolha ? h("label", { class: "campo" }, "Para qual etapa", escolha) : null,
+      campoPessoa, campoNf, nota, erro,
       h("div", { style: "display:flex;gap:10px;justify-content:flex-end" },
         h("button", { class: "btn btn-sm", type: "button", onclick: () => fechar(null) }, "Cancelar"), ok));
+    ajustar();
     const dlg = h("dialog", { class: "dialogo", "aria-label": `Mover ${cod}` }, form);
     function fechar(v) { dlg.close(); dlg.remove(); resolve(v); }
     dlg.addEventListener("cancel", (e) => { e.preventDefault(); fechar(null); });
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
+      const pede = destino.responsavel !== "registro";
       if (pede && !sel.value) { erro.hidden = false; erro.textContent = "Escolha o responsável."; return; }
       ok.disabled = true;
       try {
@@ -40,47 +56,69 @@ export function mover(cod, destino, catalogo, atual = {}) {
     });
     document.body.append(dlg);
     dlg.showModal();
-    (pede ? sel : ok).focus();
+    (escolha || (destino && destino.responsavel !== "registro" ? sel : ok)).focus();
   });
 }
 
-// Cartão "Etapas" do detalhe. podeMover: área quadro_mover.
+const dias = (n) => (n === null || n === undefined ? "" : n === 1 ? "1 dia" : `${n} dias`);
+const pessoaDe = (e) => (e.pessoa ? `${e.pessoa}${e.pessoa_tipo === "externo" ? " (externo)" : ""}` : "");
+
+// Cartão "Etapas" do detalhe: a etapa atual em destaque, o ciclo AMC e o histórico. podeMover: área quadro_mover.
 export function cartaoEtapas(ref, definicoes, catalogo, podeMover, aoMudar) {
   const pos = ref.etapas.find((e) => e.codigo === ref.posicao);
-  const linhas = ref.etapas.map((e) => h("tr", { class: e.codigo === ref.posicao ? "sel" : "" },
-    h("td", { style: "font-weight:600" }, `${e.ordem} · ${e.nome}`),
-    h("td", {}, etiquetaStatusEtapa(e.status)),
-    h("td", {}, e.pessoa ? `${e.pessoa}${e.pessoa_tipo === "externo" ? " (externo)" : ""}` : ""),
-    h("td", { class: "suave" }, dataHora(e.inicio_em)),
-    h("td", { class: "suave" }, dataHora(e.fim_em)),
-    h("td", {}, e.nf || "")));
-  const acoes = [];
-  if (podeMover) {
-    const destino = h("select", { "aria-label": "Mover para", style: "height:40px;font-size:15px" },
-      ...definicoes.map((d) => h("option", { value: d.codigo, selected: d.codigo === ref.posicao }, `${d.ordem} · ${d.nome}`)));
-    acoes.push(h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center" },
-      h("span", { class: "pequeno", style: "font-weight:600" }, "Mover para"), destino,
-      h("button", { class: "btn btn-pri btn-sm", type: "button", onclick: async () => {
-        const d = definicoes.find((x) => x.codigo === destino.value);
-        const atual = ref.etapas.find((x) => x.codigo === d.codigo);
-        const r = await mover(ref.cod_produto, d, catalogo, atual);
-        if (r) aoMudar();
-      } }, "Mover"),
-      pos && pos.status === "em_andamento" ? h("button", { class: "btn btn-sm", type: "button", onclick: async () => {
-        try { await api(`/api/referencias/${ref.cod_produto}/etapas/${pos.codigo}/concluir`, { method: "POST" }); toast(`${pos.nome} concluída.`); aoMudar(); }
-        catch (e) { toast(e.message); }
-      } }, `Concluir ${pos.nome}`) : null));
+  const campo = (rot, valor) => h("div", { class: "etapa-campo" }, h("span", {}, rot), h("strong", {}, valor || "—"));
+  let atual;
+  if (!pos) atual = h("p", { class: "suave", style: "margin:0" }, "Nenhuma etapa registrada ainda.");
+  else {
+    const registro = pos.responsavel === "registro";
+    atual = h("div", { class: "etapa-atual" },
+      h("div", { style: "display:flex;align-items:center;gap:10px;flex-wrap:wrap" },
+        h("span", { class: "pequeno suave" }, `Etapa ${pos.ordem} de ${definicoes.length}`),
+        h("strong", { style: "font-size:22px" }, pos.nome), etiquetaStatusEtapa(pos.status)),
+      registro
+        ? h("div", { class: "etapa-campos" }, campo("Registrado em", dataHora(pos.fim_em)), campo("Há", dias(diasDesde(pos.fim_em))),
+            pos.nf ? campo("NF", pos.nf) : null)
+        : h("div", { class: "etapa-campos" }, campo("Responsável", pessoaDe(pos)), campo("Entrada", dataHora(pos.inicio_em)),
+            campo("Saída", pos.fim_em ? dataHora(pos.fim_em) : "em aberto"), campo(pos.fim_em ? "Total" : "Até agora", dias(pos.dias))),
+      podeMover ? h("div", { style: "display:flex;gap:10px;flex-wrap:wrap" },
+        h("button", { class: "btn btn-pri btn-sm", type: "button", onclick: async () => {
+          const destinos = definicoes.filter((d) => d.codigo !== ref.posicao);
+          if (await mover(ref.cod_produto, null, catalogo, pos, destinos)) aoMudar();
+        } }, "Mover etapa"),
+        pos.status === "em_andamento" ? h("button", { class: "btn btn-sm", type: "button", onclick: async () => {
+          try { await api(`/api/referencias/${ref.cod_produto}/etapas/${pos.codigo}/concluir`, { method: "POST" }); toast(`${pos.nome} concluída.`); aoMudar(); }
+          catch (e) { toast(e.message); }
+        } }, `Concluir ${pos.nome}`) : null) : null);
   }
-  const hist = h("details", {}, h("summary", { class: "pequeno", style: "cursor:pointer;font-weight:600" }, `Histórico (${ref.historico.length})`),
+  const c = ref.ciclo;
+  const ciclo = c.recebido_em ? h("p", { class: "pequeno", style: "margin:0" },
+    h("strong", {}, "Recebimento → entrega: "),
+    c.entregue ? `${dias(c.dias_ate_entrega)} (recebido em ${dataHora(c.recebido_em)}, entregue em ${dataHora(c.entregue_em)})`
+      : `${dias(c.dias_ate_entrega)} desde o recebimento em ${dataHora(c.recebido_em)}, ainda não entregue`,
+    c.faturado_em ? ` · faturado ${dias(c.dias_ate_faturar)} depois da entrega` : "") : null;
+  const passadas = ref.etapas.filter((e) => e.status !== "pendente");
+  const tabela = h("div", { class: "tabela-caixa", style: "border:0" }, h("table", { style: "min-width:640px" },
+    h("thead", {}, h("tr", {}, ["Etapa", "Situação", "Responsável", "Entrada", "Saída", "Dias"].map((t, i) => h("th", { class: i === 5 ? "dir" : "" }, t)))),
+    h("tbody", {}, passadas.map((e) => h("tr", { class: e.codigo === ref.posicao ? "sel" : "" },
+      h("td", { style: "font-weight:600" }, `${e.ordem} · ${e.nome}`),
+      h("td", {}, etiquetaStatusEtapa(e.status)),
+      h("td", {}, pessoaDe(e)),
+      h("td", { class: "suave" }, e.status === "nao_se_aplica" ? "" : dataHora(e.inicio_em)),
+      h("td", { class: "suave" }, e.status === "nao_se_aplica" ? "" : e.fim_em ? dataHora(e.fim_em) + (e.nf ? ` · NF ${e.nf}` : "") : "em aberto"),
+      h("td", { class: "dir" }, dias(e.dias)))))));
+  const log = h("details", {}, h("summary", { class: "pequeno", style: "cursor:pointer;font-weight:600" }, `Todas as mudanças (${ref.historico.length})`),
     h("ul", { class: "historico" }, ref.historico.map((x) => h("li", {},
       h("span", { class: "suave" }, dataHora(x.em)), " ",
       h("strong", {}, x.etapa_nome), `: ${nomeStatus(x.de)} → ${nomeStatus(x.para)}`,
       x.pessoa ? ` · ${x.pessoa}` : "", x.nf ? ` · NF ${x.nf}` : "", x.usuario ? ` · por ${x.usuario}` : ""))));
-  return h("section", { class: "cartao", style: "display:flex;flex-direction:column;gap:12px" },
-    h("div", { style: "display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap" },
-      h("h2", {}, "Etapas"), h("span", { class: "pequeno suave" }, pos ? `Agora: ${pos.nome} (${nomeStatus(pos.status).toLowerCase()})` : "Sem etapa registrada")),
-    h("div", { class: "tabela-caixa", style: "border:0" }, h("table", { style: "min-width:640px" },
-      h("thead", {}, h("tr", {}, ["Etapa", "Situação", "Responsável", "Início", "Fim", "NF"].map((t) => h("th", {}, t)))),
-      h("tbody", {}, linhas))),
-    ...acoes, hist);
+  return h("section", { class: "cartao", style: "display:flex;flex-direction:column;gap:14px" },
+    h("h2", {}, "Etapa atual"), atual, ciclo,
+    h("h2", { style: "margin-top:4px" }, "Histórico das etapas"),
+    passadas.length ? tabela : h("p", { class: "suave pequeno", style: "margin:0" }, "Sem etapas registradas."), log);
+}
+
+function diasDesde(iso) {
+  if (!iso) return null;
+  const br = (d) => new Date(d.getTime() - 3 * 3600e3).toISOString().slice(0, 10);
+  return Math.round((new Date(br(new Date())) - new Date(br(new Date(iso)))) / 864e5);
 }

@@ -157,8 +157,16 @@ Mínimo 1 = obrigatória. Referência **sem peça piloto** não tem os papéis 0
 - **Digitalização automática:** criar ou retomar a referência no celular inicia
   a Digitalização; concluir a referência conclui a Digitalização. O responsável é
   a pessoa interna com o mesmo nome do usuário (sem acento, só o primeiro nome).
-- Recebido AMC e Digitalização podem ser registrados fora de ordem (a referência
-  pode ser fotografada antes do registro de chegada).
+- **Sequência estrita:** nenhuma etapa começa sem a anterior concluída (ou
+  "não se aplica", nas que podem pular). Abrir no celular um código ainda sem
+  Recebido AMC registra o Recebido naquele momento, por quem abriu, e começa a
+  Digitalização (decisão do Thiago, 09/12/2026). Referências anteriores à Sprint 2
+  ganham o Recebido na data em que foram criadas.
+- **Entrada, saída e dias:** cada etapa com responsável mostra entrada (início),
+  saída (fim) e dias corridos no calendário de Brasília (mesmo dia = 0; sem saída,
+  conta até hoje). O detalhe mostra a etapa atual e, abaixo, o histórico das
+  etapas e das mudanças; "Mover etapa" pergunta o destino. O ciclo mostra os dias
+  do Recebido AMC até a Entrega AMC (ou até hoje).
 
 ## Relatórios
 
@@ -173,6 +181,7 @@ Mínimo 1 = obrigatória. Referência **sem peça piloto** não tem os papéis 0
 | `entregues` | Entregues por data | Entregues na AMC no período |
 | `recebidas` | Recebidas por data | Recebidas da AMC no período |
 | `tempo-etapa` | Tempo por etapa | Tempo médio (dias) de cada etapa por responsável, nas concluídas no período |
+| `ciclo-amc` | Do recebimento à entrega | Dias do Recebido AMC até a Entrega AMC de cada referência entregue no período, com a média |
 
 O `.xlsx` tem os filtros e a data de geração no cabeçalho e uma linha por
 registro; o `.pdf` tem título, período, filtros e data e hora de geração.

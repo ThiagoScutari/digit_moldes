@@ -98,8 +98,11 @@ São 16 tipos e 2 marcas iniciais.
 - São 7 etapas, na ordem: recebido, digitalizacao, variante, conferencia,
   graduacao, entregue, faturado.
 - Podem pular: variante, graduacao (2).
-- Criar referência no celular inicia a Digitalização; concluir a referência
-  conclui a Digitalização.
+- Criar referência no celular registra o Recebido AMC (se faltava) e inicia a
+  Digitalização; concluir a referência conclui a Digitalização.
+- Mover adiante com o Recebido AMC pendente: erro 409.
+- Dias da etapa: entrada e saída no mesmo dia = 0; ciclo conta do Recebido até a
+  Entrega.
 - Mover adiante pulando Conferência: erro 409. Pulando Variante: ela fica
   `nao_se_aplica`.
 - Mover para etapa com responsável sem informar a pessoa: erro 422. Pessoa
@@ -112,6 +115,7 @@ São 16 tipos e 2 marcas iniciais.
 
 ## Relatórios
 
-- São 9 relatórios. Cada um responde em JSON, `.xlsx` e `.pdf`.
+- São 10 relatórios. Cada um responde em JSON, `.xlsx` e `.pdf`.
 - `a-faturar` lista só entregues sem Faturado concluído.
+- `ciclo-amc` traz os dias do Recebido à Entrega e a média na última linha.
 - Filtro de marca e tipo restringe todas as linhas.

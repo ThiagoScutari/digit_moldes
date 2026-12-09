@@ -44,3 +44,8 @@ figcaption span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .classif{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;background:none;border:1px solid transparent;border-radius:8px;padding:4px 6px;margin:-4px -6px;font:inherit;cursor:pointer;text-align:left}
 .classif:hover{border-color:var(--borda);background:#fff}
 .classif-editar{color:var(--azul);font-weight:600}
+.etapa-atual{display:flex;flex-direction:column;gap:14px;background:#f8f7f4;border:1px solid var(--linha);border-radius:12px;padding:16px}
+.etapa-campos{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.etapa-campo{display:flex;flex-direction:column;gap:2px}
+.etapa-campo span{font-size:12px;color:var(--suave)}
+.etapa-campo strong{font-size:15px;font-weight:600}
