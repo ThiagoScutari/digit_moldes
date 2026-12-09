@@ -1,0 +1,12 @@
+name: Auditoria SDD
+on: [push, pull_request]
+jobs:
+  auditar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'      # a MESMA do Dockerfile
+      - run: python scripts/auditar_specs.py
+      - run: pip install -r requirements-dev.txt && python -m pytest -q
