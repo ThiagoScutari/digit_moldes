@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Referências · Moldes</title>
+<link rel="icon" href="/icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/pc.css">
+</head>
+<body>
+<header class="topo"><div class="topo-in larg"><div style="display:flex;align-items:center;gap:24px"><strong class="marca" style="font-size:20px">Moldes</strong><nav><a href="/pc/" aria-current="page">Referências</a></nav></div><span class="pequeno suave" id="quem"></span></div></header>
+<main class="larg pagina">
+  <div class="linha-tit"><h1 style="font-size:28px">Referências</h1><span class="pequeno suave" id="totais"></span></div>
+  <div class="filtros">
+    <input type="search" id="busca" placeholder="Buscar codProduto (ex. 2220)" aria-label="Buscar codProduto">
+    <select id="status" aria-label="Status"><option value="">Todas</option><option value="completa">Completas</option><option value="em_andamento">Em andamento</option></select>
+    <select id="periodo" aria-label="Período"><option value="30">Últimos 30 dias</option><option value="1">Hoje</option><option value="">Tudo</option></select>
+    <button class="btn btn-contorno btn-sm" style="height:44px" type="button" id="colar">Colar lista de códigos</button>
+  </div>
+  <div id="colagem" class="cartao" hidden style="display:flex;flex-direction:column;gap:10px">
+    <label class="campo">Códigos (um por linha, ou separados por vírgula)<textarea id="lista-cod" rows="5"></textarea></label>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn btn-pri btn-sm" type="button" id="selecionar">Selecionar estes</button><span class="erro" id="ausentes"></span></div>
+  </div>
+  <div class="selecao" id="selecao" hidden>
+    <span id="sel-texto"></span>
+    <div style="display:flex;gap:10px"><button class="btn btn-sm" style="background:transparent;color:#fff;border-color:#6b675e" type="button" id="limpar">Limpar</button><a class="btn btn-sm" id="baixar-sel" href="#" style="font-weight:600;color:var(--tinta)"></a></div>
+  </div>
+  <div class="tabela-caixa">
+    <table>
+      <thead><tr><th><input type="checkbox" id="todas" aria-label="Selecionar todas"></th><th>codProduto</th><th>Status</th><th class="dir">Fotos</th><th class="dir">Tamanho</th><th>Piloto</th><th>Atualizado</th><th>Por</th><th class="dir">Baixar</th></tr></thead>
+      <tbody id="linhas"></tbody>
+    </table>
+  </div>
+  <p class="pequeno suave" style="margin:0">O ZIP em massa traz uma pasta por codProduto, com os arquivos nomeados por ordem e papel.</p>
+</main>
+<script type="module" src="/js/pc-lista.js"></script>
+</body>
+</html>

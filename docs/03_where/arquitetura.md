@@ -1,0 +1,46 @@
+# Onde e como
+
+Monolito modular: um processo FastAPI serve a API (`/api/...`) e as telas
+estáticas (`web/`). SQLite em arquivo, MinIO para os arquivos.
+
+## Módulos (`app/modules/`)
+
+| Módulo | Responsabilidade |
+|---|---|
+| `usuarios` | login, sessão por cookie, perfis |
+| `referencias` | normalizar codProduto, criar, buscar, concluir |
+| `fotos` | papéis, upload, miniatura, apagar |
+| `downloads` | ZIP de uma referência e em massa, em streaming |
+
+Os módulos conversam só pelas funções de `service.py` uns dos outros, nunca
+pelas tabelas alheias.
+
+## Portas (registradas em `docs/rules/PORT-REGISTRY.md`)
+
+| Serviço | Porta no host | Porta no contêiner |
+|---|---|---|
+| App FastAPI | 8011 | 8000 |
+| MinIO API | 9008 | 9000 |
+| MinIO console | 9009 | 9001 |
+
+Na VPS, todas publicadas só em `127.0.0.1`; o acesso público passa pelo Traefik
+(HTTPS, exigido pela câmera do navegador).
+
+## Variáveis de ambiente (`.env.example`)
+
+| Variável | Padrão no código |
+|---|---|
+| `DB_PATH` | `data/moldes.db` |
+| `MINIO_ENDPOINT` | `moldes-minio:9000` |
+| `MINIO_ACCESS_KEY` | (sem padrão) |
+| `MINIO_SECRET_KEY` | (sem padrão) |
+| `MINIO_BUCKET` | `moldes` |
+| `MINIO_SECURE` | `false` |
+| `COOKIE_SECURE` | `true` |
+| `ADMIN_LOGIN` | `admin` |
+| `ADMIN_SENHA` | (sem padrão; cria o admin no primeiro boot) |
+
+`MINIO_ENDPOINT=memoria` guarda os arquivos na memória do processo: só para
+desenvolvimento local sem MinIO; tudo some ao reiniciar.
+
+A configuração efetiva (sem segredos) é impressa no boot.

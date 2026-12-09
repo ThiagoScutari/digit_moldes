@@ -1,0 +1,26 @@
+.cel{max-width:480px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
+.corpo{padding:24px 20px;display:flex;flex-direction:column;gap:18px}
+.login{padding:96px 28px 40px;gap:40px}
+.logo{width:56px;height:56px;border-radius:14px;background:var(--azul);color:#fff;display:flex;align-items:center;justify-content:center}
+.cod input{height:60px;border:2px solid var(--azul);font-size:24px;font-weight:600;letter-spacing:1px}
+.ok{color:var(--verde);font-weight:400;font-size:14px}
+.escolha{height:52px;border-radius:10px;border:1px solid var(--borda);background:#fff;color:#3d3b37;font:inherit;font-size:16px;cursor:pointer}
+.escolha[aria-pressed=true]{border:2px solid var(--azul);background:var(--azul-claro);color:var(--azul-esc);font-weight:600}
+fieldset{margin:0;border:1px solid var(--linha);border-radius:12px;background:#fff;padding:16px;display:flex;flex-direction:column;gap:12px}
+legend{font-size:14px;font-weight:600;padding:0 6px}
+.item-ref{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#fff;border:1px solid var(--linha);border-radius:12px;padding:14px 16px;text-decoration:none;color:var(--tinta);font:inherit;text-align:left;width:100%;cursor:pointer}
+.passos{display:grid;gap:4px}.passos span{height:6px;border-radius:3px;background:#dcd9d1}
+.passos .feito{background:var(--verde)}.passos .atual{background:var(--azul)}
+.cab{padding:14px 20px;display:flex;flex-direction:column;gap:10px;background:#fff;border-bottom:1px solid var(--linha)}
+.cab-l{display:flex;justify-content:space-between;align-items:center}
+.link{background:none;border:0;padding:8px 0;font:inherit;font-size:15px;color:var(--azul);cursor:pointer}
+.vazio{height:300px;border:2px dashed #b9b5ab;border-radius:16px;background:#ecebe6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--suave)}
+.previa{border-radius:14px;background:#2b2a27;display:flex;align-items:center;justify-content:center;min-height:210px;overflow:hidden}
+.previa img{max-width:100%;max-height:52vh;display:block}
+.linha-foto{display:flex;align-items:center;gap:12px}
+.linha-foto .nome{flex-grow:1;display:flex;flex-direction:column;gap:6px;font-size:15px;min-width:0;overflow-wrap:anywhere}
+.lista-rev{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.lista-rev li{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:12px;border:1px solid var(--linha);background:#fff}
+.lista-rev li.falta{border:2px solid var(--vermelho);background:var(--vermelho-claro)}
+.lista-rev .rot{flex-grow:1;display:flex;flex-direction:column;gap:2px;font-size:15px;font-weight:600}
+.buraco{width:44px;height:44px;border-radius:8px;border:2px dashed #d9776f;flex-shrink:0}

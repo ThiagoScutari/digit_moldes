@@ -1,0 +1,118 @@
+import hashlib
+import io
+
+from PIL import Image, ImageOps
+
+from app.db import agora
+from app.modules.referencias import service as referencias
+
+from .papeis import POR_CODIGO, nome_arquivo, obrigatorios, papeis_da_referencia
+
+LADO_MINIATURA = 400
+FORMATOS = {"JPEG": ("jpg", "image/jpeg"), "PNG": ("png", "image/png")}
+
+
+class Recusada(ValueError):
+    """Regra de negócio violada. codigo_http diz como a API responde."""
+
+    def __init__(self, mensagem: str, codigo_http: int):
+        super().__init__(mensagem)
+        self.codigo_http = codigo_http
+
+
+def _extensao(objeto: str) -> str:
+    return objeto.rsplit(".", 1)[-1]
+
+
+def faltantes(con, cod: str) -> list[str]:
+    r = referencias.obter(con, cod)
+    contagem = dict(con.execute(
+        "SELECT papel, COUNT(*) FROM foto WHERE cod_produto=? GROUP BY papel", (cod,)).fetchall())
+    return [p for p in obrigatorios(bool(r["tem_piloto"])) if contagem.get(p, 0) < POR_CODIGO[p].minimo]
+
+
+def miniatura(img: Image.Image) -> bytes:
+    """JPEG de até 400 px no maior lado, sem EXIF (tira GPS)."""
+    m = ImageOps.exif_transpose(img).convert("RGB")
+    m.thumbnail((LADO_MINIATURA, LADO_MINIATURA))
+    saida = io.BytesIO()
+    m.save(saida, "JPEG", quality=80)  # sem exif=: nada de metadado
+    return saida.getvalue()
+
+
+def enviar(con, storage, cod: str, papel: str, dados: bytes, usuario_id: int) -> dict:
+    r = referencias.obter(con, cod)
+    if papel not in POR_CODIGO:
+        raise Recusada(f"papel desconhecido: {papel}", 422)
+    p = POR_CODIGO[papel]
+    if p not in papeis_da_referencia(bool(r["tem_piloto"])):
+        raise Recusada(f"{p.nome}: esta referência não tem peça piloto", 422)
+    try:
+        img = Image.open(io.BytesIO(dados))
+        img.load()
+    except Exception:
+        raise Recusada("o arquivo não é uma imagem válida", 422)
+    if img.format not in FORMATOS:
+        raise Recusada(f"formato {img.format} não aceito (use JPEG ou PNG)", 422)
+    sha = hashlib.sha256(dados).hexdigest()
+    if con.execute("SELECT 1 FROM foto WHERE cod_produto=? AND sha256=?", (cod, sha)).fetchone():
+        raise Recusada("esta foto já foi enviada nesta referência", 409)
+    qtd, ultima = con.execute(
+        "SELECT COUNT(*), COALESCE(MAX(sequencia),0) FROM foto WHERE cod_produto=? AND papel=?",
+        (cod, papel)).fetchone()
+    if qtd >= p.maximo:
+        raise Recusada(f"{p.nome}: máximo de {p.maximo} foto(s); apague uma para refazer", 409)
+    seq = ultima + 1
+    ext, ctype = FORMATOS[img.format]
+    objeto = f"{cod}/{papel}/{seq}_{sha[:12]}.{ext}"
+    thumb = f"{cod}/thumbs/{papel}_{seq}_{sha[:12]}.jpg"
+    storage.gravar(objeto, dados, ctype)
+    storage.gravar(thumb, miniatura(img), "image/jpeg")
+    cur = con.execute(
+        "INSERT INTO foto (cod_produto, papel, sequencia, objeto, miniatura, tamanho_bytes, largura, altura, "
+        "sha256, enviado_por, enviado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        (cod, papel, seq, objeto, thumb, len(dados), img.width, img.height, sha, usuario_id, agora()))
+    referencias.tocar(con, cod)
+    return descrever(con, cur.lastrowid)
+
+
+def obter(con, foto_id: int):
+    f = con.execute("SELECT * FROM foto WHERE id=?", (foto_id,)).fetchone()
+    if not f:
+        raise referencias.NaoEncontrada(f"foto {foto_id}")
+    return f
+
+
+def descrever(con, foto_id: int) -> dict:
+    f = obter(con, foto_id)
+    return {
+        "id": f["id"], "papel": f["papel"], "sequencia": f["sequencia"],
+        "tamanho_bytes": f["tamanho_bytes"], "largura": f["largura"], "altura": f["altura"],
+        "enviado_em": f["enviado_em"],
+        "nome": nome_arquivo(f["cod_produto"], f["papel"], f["sequencia"], _extensao(f["objeto"])),
+    }
+
+
+def listar(con, cod: str) -> list[dict]:
+    ids = [r[0] for r in con.execute(
+        "SELECT id FROM foto WHERE cod_produto=? ORDER BY papel, sequencia", (cod,))]
+    fotos = [descrever(con, i) for i in ids]
+    fotos.sort(key=lambda f: (POR_CODIGO[f["papel"]].ordem, f["sequencia"]))
+    return fotos
+
+
+def apagar(con, storage, foto_id: int) -> None:
+    f = obter(con, foto_id)
+    storage.mover(f["objeto"], f"lixeira/{f['objeto']}")
+    con.execute("DELETE FROM foto WHERE id=?", (foto_id,))
+    referencias.tocar(con, f["cod_produto"])
+    referencias.recalcular_status(con, f["cod_produto"])
+
+
+def arquivos_para_zip(con, cod: str) -> list[tuple[str, str]]:
+    """(nome no zip, chave no storage), na ordem do passo a passo."""
+    out = []
+    for f in listar(con, cod):
+        objeto = obter(con, f["id"])["objeto"]
+        out.append((f["nome"], objeto))
+    return out

@@ -1,0 +1,56 @@
+# Portas registradas em docs/rules/PORT-REGISTRY.md (8011, 9008, 9009). Só em 127.0.0.1:
+# a VPS não tem firewall ativo; o acesso público entra pelo Traefik (labels abaixo).
+services:
+  moldes-app:
+    build: .
+    container_name: moldes-app
+    restart: unless-stopped
+    environment:
+      DB_PATH: ${DB_PATH}
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
+      MINIO_BUCKET: ${MINIO_BUCKET}
+      MINIO_SECURE: ${MINIO_SECURE}
+      COOKIE_SECURE: ${COOKIE_SECURE}
+      ADMIN_LOGIN: ${ADMIN_LOGIN}
+      ADMIN_SENHA: ${ADMIN_SENHA}
+    volumes:
+      - moldes-dados:/data
+    ports:
+      - "127.0.0.1:8011:8000"
+    depends_on:
+      - moldes-minio
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    # Na VPS: confirmar rede, certresolver e entrypoint (docs/rules/subir_para_VPS.md, seção 0)
+    # e então descomentar.
+    # networks: [default, traefik]
+    # labels:
+    #   - "traefik.enable=true"
+    #   - "traefik.docker.network=NOME_DA_REDE_DO_TRAEFIK"
+    #   - "traefik.http.routers.moldes.rule=Host(`DOMINIO`)"
+    #   - "traefik.http.routers.moldes.entrypoints=websecure"
+    #   - "traefik.http.routers.moldes.tls.certresolver=le"
+    #   - "traefik.http.services.moldes.loadbalancer.server.port=8000"
+
+  moldes-minio:
+    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    container_name: moldes-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY}
+    volumes:
+      - moldes-minio-dados:/data
+    ports:
+      - "127.0.0.1:9008:9000"
+      - "127.0.0.1:9009:9001"
+
+volumes:
+  moldes-dados:
+  moldes-minio-dados:

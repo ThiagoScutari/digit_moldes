@@ -1,0 +1,98 @@
+#!/usr/bin/env python
+"""Confronta o que a especificação afirma com o que o código faz.
+
+Roda no HOST, só com a biblioteca padrão (antes de a imagem existir):
+    python scripts/auditar_specs.py
+Sai com 1 em qualquer divergência; o hook de pre-commit e o CI dependem disso.
+"""
+import re
+import sys
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parents[1]
+
+
+def ler(rel: str) -> str:
+    return (RAIZ / rel).read_text(encoding="utf-8")
+
+
+falhas: list[str] = []
+
+
+def checar(rotulo: str, condicao: bool, detalhe: str = "") -> None:
+    print(f"  [{'OK   ' if condicao else 'FALHA'}] {rotulo}" + (f" -> {detalhe}" if detalhe and not condicao else ""))
+    if not condicao:
+        falhas.append(rotulo)
+
+
+spec = ler("docs/01_object/spec.md")
+contrato = ler("docs/04_tests/contract.md")
+modelo = ler("docs/05_data/modelo.md")
+arquitetura = ler("docs/03_where/arquitetura.md")
+papeis_py = ler("app/modules/fotos/papeis.py")
+db_py = ler("app/db.py")
+config_py = ler("app/config.py")
+compose = ler("docker-compose.yml")
+env_exemplo = ler(".env.example")
+registro = ler("docs/rules/PORT-REGISTRY.md")
+
+# ---------------------------------------------------------------------------
+print("=== 1. Papéis de foto: tabela da spec x app/modules/fotos/papeis.py ===")
+linha_spec = re.compile(r"^\| (\d{2}) \| `([a-z-]+)` \| ([^|]+?) \| (\d+) \| (\d+) \| (sim|não) \|$", re.M)
+na_spec = [(int(o), c, n.strip(), int(mi), int(ma), s == "sim") for o, c, n, mi, ma, s in linha_spec.findall(spec)]
+linha_py = re.compile(r'Papel\((\d+), "([a-z-]+)", "([^"]+)", (\d+), (\d+), (True|False),')
+no_codigo = [(int(o), c, n, int(mi), int(ma), s == "True") for o, c, n, mi, ma, s in linha_py.findall(papeis_py)]
+checar("spec lista papéis", len(na_spec) > 0, "tabela não encontrada na spec")
+checar("código lista papéis", len(no_codigo) > 0, "PAPEIS não encontrado em papeis.py")
+checar("papéis iguais (ordem, código, nome, mínimo, máximo, piloto)", na_spec == no_codigo,
+       f"spec={na_spec} codigo={no_codigo}")
+
+# ---------------------------------------------------------------------------
+print("\n=== 2. Contrato x spec: números derivados da tabela de papéis ===")
+com_piloto = [p for p in na_spec if p[3] >= 1]
+sem_piloto = [p for p in com_piloto if not p[5]]
+checar(f"contrato diz {len(na_spec)} papéis", f"São {len(na_spec)} papéis" in contrato)
+checar(f"contrato diz {len(com_piloto)} obrigatórios com piloto", f"({len(com_piloto)})." in contrato)
+checar(f"contrato diz {len(sem_piloto)} obrigatórios sem piloto", f"({len(sem_piloto)})." in contrato)
+ordem_contrato = re.search(r"na ordem: ([a-z,\s-]+)\.", contrato)
+checar("ordem dos papéis no contrato", bool(ordem_contrato) and
+       [c.strip() for c in ordem_contrato.group(1).split(",")] == [p[1] for p in na_spec])
+
+# ---------------------------------------------------------------------------
+print("\n=== 3. Colunas: app/db.py x docs/05_data/modelo.md ===")
+for tabela, corpo in re.findall(r"CREATE TABLE IF NOT EXISTS (\w+) \((.*?)\n\);", db_py, re.S):
+    cols_codigo = {parte.split()[0] for ln in corpo.strip().splitlines()
+                   if ln.strip() and not ln.strip().startswith("UNIQUE")
+                   for parte in ln.split(",") if parte.strip()}
+    secao = re.search(rf"### {tabela}\n(.*?)(?=\n### |\n## |\Z)", modelo, re.S)
+    cols_doc = set(re.findall(r"^\| (\w+) \|", secao.group(1), re.M)) - {"Coluna"} if secao else set()
+    checar(f"tabela {tabela}: colunas iguais", cols_codigo == cols_doc,
+           f"só no código={sorted(cols_codigo - cols_doc)} só no doc={sorted(cols_doc - cols_codigo)}")
+
+# ---------------------------------------------------------------------------
+print("\n=== 4. Portas: arquitetura x docker-compose.yml x PORT-REGISTRY ===")
+portas = re.findall(r"^\| (App FastAPI|MinIO API|MinIO console) \| (\d{4}) \| (\d{4}) \|$", arquitetura, re.M)
+checar("arquitetura lista 3 portas", len(portas) == 3, str(portas))
+for nome, host, cont in portas:
+    checar(f"{nome} {host}:{cont} no compose", f'"127.0.0.1:{host}:{cont}"' in compose)
+    checar(f"{nome} {host} reservada no PORT-REGISTRY", re.search(rf"\| {re.escape(nome)} \| \*\*{host}\*\* \|", registro) is not None)
+
+# ---------------------------------------------------------------------------
+print("\n=== 5. Variáveis de ambiente: config.py x .env.example x arquitetura x compose ===")
+no_config = set(re.findall(r'os\.environ\.get\("([A-Z_]+)"', config_py))
+no_exemplo = set(re.findall(r"^([A-Z_]+)=", env_exemplo, re.M))
+na_arquitetura = set(re.findall(r"^\| `([A-Z_]+)` \|", arquitetura, re.M))
+bloco_app = re.search(r"^  moldes-app:\n(.*?)(?=^  \S)", compose, re.M | re.S)
+no_compose = set(re.findall(r"^\s+([A-Z_]+): \$\{", bloco_app.group(1), re.M)) if bloco_app else set()
+checar("config.py == .env.example", no_config == no_exemplo, f"{sorted(no_config ^ no_exemplo)}")
+checar("config.py == arquitetura.md", no_config == na_arquitetura, f"{sorted(no_config ^ na_arquitetura)}")
+checar("config.py == environment do compose", no_config == no_compose, f"{sorted(no_config ^ no_compose)}")
+for var, padrao in re.findall(r'os\.environ\.get\("([A-Z_]+)"\) or "([^"]*)"', config_py):
+    checar(f"padrão de {var} documentado ({padrao})", f"| `{var}` | `{padrao}` |" in arquitetura)
+
+# ---------------------------------------------------------------------------
+print("\n" + "=" * 60)
+if falhas:
+    print(f"DIVERGENCIAS ({len(falhas)}): " + "; ".join(falhas))
+    sys.exit(1)
+print("SPEC E CODIGO ESTAO SINCRONIZADOS")

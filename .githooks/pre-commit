@@ -1,0 +1,29 @@
+#!/bin/sh
+set -e
+[ -f "scripts/auditar_specs.py" ] || exit 0
+
+if   [ -x "venv/Scripts/python.exe" ]; then PY="venv/Scripts/python.exe"
+elif [ -x "venv/bin/python" ];        then PY="venv/bin/python"
+elif command -v python3 >/dev/null;   then PY="python3"
+else echo "[pre-commit] Python nao encontrado; auditoria ignorada."; exit 0
+fi
+
+echo "[pre-commit] Auditando sincronia entre especificacao e codigo..."
+"$PY" scripts/auditar_specs.py && exit 0
+
+cat <<'MSG'
+
+------------------------------------------------------------------
+COMMIT BLOQUEADO: a especificacao divergiu do codigo.
+
+As linhas [FALHA] acima apontam onde o documento afirma uma coisa e o
+codigo faz outra. Em SDD isso e um defeito.
+
+  1. Decida qual lado esta certo.
+  2. Corrija o OUTRO lado.
+  3. Rode de novo.
+
+Commit intencionalmente parcial (WIP):  git commit --no-verify
+------------------------------------------------------------------
+MSG
+exit 1
