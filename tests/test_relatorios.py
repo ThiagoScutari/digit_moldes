@@ -13,7 +13,8 @@ def _montar(cli):
     _completa(cli, "3442400152")
     for cod in ("22202902", "3442400152"):
         cli.post(f"/api/referencias/{cod}/mover", json={"para": "conferencia", "pessoa_id": _pessoa(cli, "Fran")})
-        cli.post(f"/api/referencias/{cod}/mover", json={"para": "entregue"})
+        cli.post(f"/api/referencias/{cod}/mover", json={"para": "conversao", "pessoa_id": _pessoa(cli, "Fran")})
+        assert cli.post(f"/api/referencias/{cod}/mover", json={"para": "entregue"}).status_code == 200
     cli.post("/api/referencias/22202902/mover", json={"para": "faturado", "nf": "77"})
 
 

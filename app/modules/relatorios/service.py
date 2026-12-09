@@ -133,14 +133,14 @@ def gerar(con, codigo: str, de: str = "", ate: str = "", marca: str = "", tipo: 
         colunas = ["codProduto", "Tipo", "Marca", f"{etapas.POR_CODIGO[alvo].nome} em"] + (["NF"] if alvo == "faturado" else [])
         achados = [(cod, ls[alvo]) for cod, ls in linhas_etapa.items()
                    if alvo in ls and ls[alvo]["status"] == "concluida" and no_periodo(ls[alvo]["fim_em"])]
-        for cod, r in sorted(achados, key=lambda x: x[1]["fim_em"]):
+        for cod, r in sorted(achados, key=lambda x: x[1]["fim_em"] or ""):
             linhas.append(ident(cod) + [_local(r["fim_em"])] + ([r["nf"] or ""] if alvo == "faturado" else []))
     elif codigo == "a-faturar":
         colunas = ["codProduto", "Tipo", "Marca", "Entregue AMC em", "Dias desde a entrega"]
         achados = [(cod, ls["entregue"]) for cod, ls in linhas_etapa.items()
                    if "entregue" in ls and ls["entregue"]["status"] == "concluida"
                    and not ("faturado" in ls and ls["faturado"]["status"] == "concluida")]
-        for cod, r in sorted(achados, key=lambda x: x[1]["fim_em"]):
+        for cod, r in sorted(achados, key=lambda x: x[1]["fim_em"] or ""):
             linhas.append(ident(cod) + [_local(r["fim_em"]), _dias(r["fim_em"])])
     elif codigo == "tempo-etapa":
         colunas = ["Etapa", "Responsável", "Interno ou externo", "Quantidade", "Média (dias)"]
@@ -164,10 +164,12 @@ def gerar(con, codigo: str, de: str = "", ate: str = "", marca: str = "", tipo: 
         achados = [(cod, ls["recebido"], ls["entregue"]) for cod, ls in linhas_etapa.items()
                    if "entregue" in ls and ls["entregue"]["status"] == "concluida" and no_periodo(ls["entregue"]["fim_em"])
                    and "recebido" in ls and ls["recebido"]["status"] == "concluida"]
-        for cod, rec, ent in sorted(achados, key=lambda x: x[2]["fim_em"]):
+        for cod, rec, ent in sorted(achados, key=lambda x: x[2]["fim_em"] or ""):
             linhas.append(ident(cod) + [_local(rec["fim_em"]), _local(ent["fim_em"]), etapas.dias_entre(rec["fim_em"], ent["fim_em"])])
         if linhas:
-            linhas.append(["Média", "", "", "", "", round(sum(l[5] for l in linhas) / len(linhas), 1)])
+            com_dias = [l[5] for l in linhas if l[5] is not None]
+            if com_dias:
+                linhas.append(["Média", "", "", "", "", round(sum(com_dias) / len(com_dias), 1)])
 
     filtros = []
     if rel.usa_periodo:

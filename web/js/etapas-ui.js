@@ -61,6 +61,9 @@ export function mover(cod, destino, catalogo, atual = {}, destinos = null) {
 }
 
 const dias = (n) => (n === null || n === undefined ? "" : n === 1 ? "1 dia" : `${n} dias`);
+// Etapa carregada do acervo antigo pode não ter data (spec, "Sem data").
+const entrada = (e) => (e.inicio_em ? dataHora(e.inicio_em) : e.status === "nao_se_aplica" ? "" : "sem data");
+const saida = (e) => (e.fim_em ? dataHora(e.fim_em) : e.status === "concluida" ? "sem data" : e.status === "nao_se_aplica" ? "" : "em aberto");
 const pessoaDe = (e) => (e.pessoa ? `${e.pessoa}${e.pessoa_tipo === "externo" ? " (externo)" : ""}` : "");
 
 // Cartão "Etapas" do detalhe: a etapa atual em destaque, o ciclo AMC e o histórico. podeMover: área quadro_mover.
@@ -76,10 +79,10 @@ export function cartaoEtapas(ref, definicoes, catalogo, podeMover, aoMudar) {
         h("span", { class: "pequeno suave" }, `Etapa ${pos.ordem} de ${definicoes.length}`),
         h("strong", { style: "font-size:22px" }, pos.nome), etiquetaStatusEtapa(pos.status)),
       registro
-        ? h("div", { class: "etapa-campos" }, campo("Registrado em", dataHora(pos.fim_em)), campo("Há", dias(diasDesde(pos.fim_em))),
+        ? h("div", { class: "etapa-campos" }, campo("Registrado em", saida(pos)), campo("Há", dias(diasDesde(pos.fim_em))),
             pos.nf ? campo("NF", pos.nf) : null)
-        : h("div", { class: "etapa-campos" }, campo("Responsável", pessoaDe(pos)), campo("Entrada", dataHora(pos.inicio_em)),
-            campo("Saída", pos.fim_em ? dataHora(pos.fim_em) : "em aberto"), campo(pos.fim_em ? "Total" : "Até agora", dias(pos.dias))),
+        : h("div", { class: "etapa-campos" }, campo("Responsável", pessoaDe(pos)), campo("Entrada", entrada(pos)),
+            campo("Saída", saida(pos)), campo(pos.fim_em ? "Total" : "Até agora", dias(pos.dias))),
       podeMover ? h("div", { style: "display:flex;gap:10px;flex-wrap:wrap" },
         h("button", { class: "btn btn-pri btn-sm", type: "button", onclick: async () => {
           const destinos = definicoes.filter((d) => d.codigo !== ref.posicao);
@@ -103,8 +106,8 @@ export function cartaoEtapas(ref, definicoes, catalogo, podeMover, aoMudar) {
       h("td", { style: "font-weight:600" }, `${e.ordem} · ${e.nome}`),
       h("td", {}, etiquetaStatusEtapa(e.status)),
       h("td", {}, pessoaDe(e)),
-      h("td", { class: "suave" }, e.status === "nao_se_aplica" ? "" : dataHora(e.inicio_em)),
-      h("td", { class: "suave" }, e.status === "nao_se_aplica" ? "" : e.fim_em ? dataHora(e.fim_em) + (e.nf ? ` · NF ${e.nf}` : "") : "em aberto"),
+      h("td", { class: "suave" }, entrada(e)),
+      h("td", { class: "suave" }, saida(e) + (e.fim_em && e.nf ? ` · NF ${e.nf}` : "")),
       h("td", { class: "dir" }, dias(e.dias)))))));
   const log = h("details", {}, h("summary", { class: "pequeno", style: "cursor:pointer;font-weight:600" }, `Todas as mudanças (${ref.historico.length})`),
     h("ul", { class: "historico" }, ref.historico.map((x) => h("li", {},

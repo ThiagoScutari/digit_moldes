@@ -21,8 +21,8 @@ def _status(cli, cod):
 
 def test_ordem_e_puloveis():
     assert [e.codigo for e in ETAPAS] == ["recebido", "digitalizacao", "variante", "conferencia",
-                                          "graduacao", "entregue", "faturado"]
-    assert [e.codigo for e in ETAPAS if e.pode_pular] == ["variante", "graduacao"]
+                                          "conversao", "graduacao", "entregue", "faturado"]
+    assert [e.codigo for e in ETAPAS if e.pode_pular] == ["variante", "conferencia", "graduacao"]
 
 
 def test_digitalizacao_automatica(laura, cli):
@@ -42,6 +42,7 @@ def test_digitalizacao_automatica(laura, cli):
 def test_mover_adiante_pulando(cli):
     _completa(cli, "22202902")
     assert cli.post("/api/referencias/22202902/mover", json={"para": "graduacao", "pessoa_id": _pessoa(cli, "Mana")}).status_code == 409
+    assert cli.post("/api/referencias/22202902/mover", json={"para": "entregue"}).status_code == 409
     assert cli.post("/api/referencias/22202902/mover", json={"para": "conferencia"}).status_code == 422
     assert cli.post("/api/referencias/22202902/mover",
                     json={"para": "conferencia", "pessoa_id": _pessoa(cli, "Fran")}).status_code == 200
@@ -72,7 +73,7 @@ def test_para_tras_reabre_e_limpa(cli):
 def test_ate_faturado_com_nf_e_quadro(cli, fran):
     _completa(cli, "22202902")
     assert cli.post("/api/referencias/22202902/mover", json={"para": "entregue", "nf": "1"}).status_code == 422
-    for para, pessoa in (("conferencia", "Fran"), ("graduacao", "Alberto")):
+    for para, pessoa in (("conferencia", "Fran"), ("conversao", "Fran"), ("graduacao", "Alberto")):
         cli.post("/api/referencias/22202902/mover", json={"para": para, "pessoa_id": _pessoa(cli, pessoa)})
     assert cli.post("/api/referencias/22202902/etapas/graduacao/concluir").status_code == 200
     assert cli.post("/api/referencias/22202902/mover", json={"para": "entregue"}).status_code == 200
@@ -118,3 +119,14 @@ def test_migracao_da_recebido_as_antigas(tmp_path):
     migrar(con)
     st = dict(con.execute("SELECT etapa, inicio_em FROM etapa_referencia WHERE cod_produto='22202902'").fetchall())
     assert st == {"digitalizacao": "2026-11-01T12:00:00+00:00", "recebido": "2026-11-01T12:00:00+00:00"}
+
+
+def test_so_digitalizada_e_convertida(cli):
+    """Entrega só digitalizada e convertida: Variante e Conferência ficam "não se aplica"; Graduação também."""
+    _completa(cli, "22202902")
+    r = cli.post("/api/referencias/22202902/mover", json={"para": "conversao", "pessoa_id": _pessoa(cli, "Fran")})
+    assert r.status_code == 200
+    assert cli.post("/api/referencias/22202902/mover", json={"para": "entregue"}).status_code == 200
+    st = _status(cli, "22202902")
+    assert st["variante"] == st["conferencia"] == st["graduacao"] == "nao_se_aplica"
+    assert st["conversao"] == "concluida" and st["entregue"] == "concluida"

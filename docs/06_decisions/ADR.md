@@ -117,3 +117,27 @@ bloqueariam o servidor nas leituras do MinIO.
 **Consequências.** As consultas ficam em fila, o que é irrelevante no volume da
 Debora. Uma transação de vários comandos, se vier, precisa segurar a trava inteira.
 
+
+## ADR-007
+### Etapa Conversão e carga do acervo sem datas
+
+**Status:** Aceito em 09/12/2026.
+
+**Contexto.** Faltava a etapa em que o molde passa do Audaces (`.adsx`) para o
+Modaris (`.mdl`), e parte das referências é entregue só digitalizada e convertida
+(Variante, Conferência e Graduação ficam com a AMC). O trabalho anterior ao app
+(planilha e pasta de moldes) não tem datas.
+
+**Decisão.** Conversão entra como etapa 5, entre Conferência e Graduação, sem
+poder pular; Conferência passa a poder pular. A carga do acervo
+(`app/modules/acervo`, `scripts/carregar_acervo.py`) grava as etapas com
+`inicio_em` e `fim_em` vazios e só acrescenta referências novas. Os códigos das
+etapas não mudaram, então as linhas que já existem continuam valendo.
+
+**Alternativas descartadas.** Pôr a data da carga como data das etapas: os
+relatórios de tempo e de entregas no período sairiam falsos. Uma etapa
+"Conversão" opcional: ela é obrigatória nas duas formas de entrega.
+
+**Consequências.** Etapa sem data mostra "sem data", não conta dias e fica fora
+dos relatórios por período até alguém completar. Código de 7 dígitos (3124520,
+3124847) não entra (ADR-005).

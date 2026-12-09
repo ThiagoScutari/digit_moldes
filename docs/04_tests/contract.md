@@ -95,16 +95,19 @@ São 16 tipos e 2 marcas iniciais.
 
 ## Etapas
 
-- São 7 etapas, na ordem: recebido, digitalizacao, variante, conferencia,
-  graduacao, entregue, faturado.
-- Podem pular: variante, graduacao (2).
+- São 8 etapas, na ordem: recebido, digitalizacao, variante, conferencia,
+  conversao, graduacao, entregue, faturado.
+- Podem pular: variante, conferencia, graduacao (3).
 - Criar referência no celular registra o Recebido AMC (se faltava) e inicia a
   Digitalização; concluir a referência conclui a Digitalização.
 - Mover adiante com o Recebido AMC pendente: erro 409.
 - Dias da etapa: entrada e saída no mesmo dia = 0; ciclo conta do Recebido até a
   Entrega.
-- Mover adiante pulando Conferência: erro 409. Pulando Variante: ela fica
-  `nao_se_aplica`.
+- Mover adiante pulando Conversão: erro 409. Pulando Variante e Conferência:
+  elas ficam `nao_se_aplica` (entrega só digitalizada e convertida).
+- Etapa sem data: detalhe, quadro e relatórios respondem sem erro; dias vazio.
+- Carga do acervo: cria as referências com as etapas da tabela, não mexe nas que
+  já existem e, com `--simular`, não grava nada.
 - Mover para etapa com responsável sem informar a pessoa: erro 422. Pessoa
   externa na Digitalização: erro 422.
 - Mover para trás reabre a etapa de destino e volta as seguintes a `pendente`.
