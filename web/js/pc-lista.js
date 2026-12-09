@@ -1,12 +1,12 @@
 import { api, h, mb, dataCurta, etiquetaStatus, icone } from "./comum.js";
+import * as nav from "./nav.js";
 
 const $ = (id) => document.getElementById(id);
 let todas = [], visiveis = [];
 const selecionadas = new Set();
 
 async function iniciar() {
-  try { const me = await api("/api/me"); $("quem").textContent = me.login; }
-  catch (_) { location.href = `/m/?volta=${encodeURIComponent(location.pathname)}`; return; }
+  try { await nav.montar({ area: "referencias", atual: "referencias" }); } catch (_) { return; }
   await carregar();
 }
 

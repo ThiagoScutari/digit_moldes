@@ -1,6 +1,5 @@
 .larg{max-width:1200px;margin:0 auto}
 .topo-in.larg{padding:14px 24px}
-nav a{font-weight:600;color:var(--tinta);text-decoration:none;font-size:15px}
 .pagina{padding:28px 24px;display:flex;flex-direction:column;gap:18px}
 .linha-tit{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between}
 .filtros{display:flex;flex-wrap:wrap;gap:10px;align-items:center}

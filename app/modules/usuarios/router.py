@@ -2,9 +2,11 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from . import service
+from .permissoes import areas
 
 router = APIRouter(prefix="/api")
 COOKIE = "moldes_sessao"
+SEM_ACESSO = "Seu perfil não tem acesso a esta área"
 
 
 def _con(request: Request):
@@ -18,16 +20,14 @@ def usuario_atual(request: Request):
     return u
 
 
-def exige_envio(u=Depends(usuario_atual)):
-    if u["perfil"] not in service.PERFIS_QUE_ENVIAM:
-        raise HTTPException(403, "seu perfil só consulta")
-    return u
-
-
-def exige_admin(u=Depends(usuario_atual)):
-    if u["perfil"] != "admin":
-        raise HTTPException(403, "só administrador")
-    return u
+def exige(*permitidas: str):
+    """Dependência de rota: passa quem tem pelo menos uma das áreas (matriz em permissoes.py)."""
+    def _dep(u=Depends(usuario_atual)):
+        if not set(permitidas) & set(areas(u["perfil"])):
+            raise HTTPException(403, SEM_ACESSO)
+        return u
+    _dep.areas = permitidas  # o teste da matriz lê daqui
+    return _dep
 
 
 class Login(BaseModel):
@@ -42,16 +42,32 @@ class NovoUsuario(BaseModel):
     perfil: str
 
 
+class Alteracao(BaseModel):
+    nome: str | None = None
+    perfil: str | None = None
+    ativo: bool | None = None
+    senha: str | None = None
+
+
+class TrocaSenha(BaseModel):
+    atual: str
+    nova: str
+
+
+def _recusa(e: service.Recusado):
+    raise HTTPException(e.codigo_http, str(e))
+
+
 @router.post("/login")
 def login(dados: Login, request: Request, response: Response):
     con = _con(request)
-    u = service.autenticar(con, dados.login.strip(), dados.senha)
+    u = service.autenticar(con, dados.login, dados.senha)
     if not u:
         raise HTTPException(401, "usuário ou senha incorretos")
     token = service.criar_sessao(con, u["id"])
     response.set_cookie(COOKIE, token, max_age=service.DIAS_SESSAO * 86400, httponly=True,
                         samesite="lax", secure=request.app.state.config.cookie_secure)
-    return {"login": u["login"], "nome": u["nome"], "perfil": u["perfil"]}
+    return service.descrever(u)
 
 
 @router.post("/logout")
@@ -63,20 +79,38 @@ def logout(request: Request, response: Response):
 
 @router.get("/me")
 def me(u=Depends(usuario_atual)):
-    return {"login": u["login"], "nome": u["nome"], "perfil": u["perfil"]}
+    return service.descrever(u)
+
+
+@router.post("/me/senha")
+def trocar_senha(dados: TrocaSenha, request: Request, u=Depends(usuario_atual)):
+    try:
+        service.trocar_senha(_con(request), u, dados.atual, dados.nova, request.cookies.get(COOKIE))
+    except service.Recusado as e:
+        _recusa(e)
+    return {"ok": True}
 
 
 @router.get("/usuarios")
-def listar(request: Request, _=Depends(exige_admin)):
+def listar(request: Request, _=Depends(exige("usuarios"))):
     return service.listar(_con(request))
 
 
 @router.post("/usuarios", status_code=201)
-def criar(dados: NovoUsuario, request: Request, _=Depends(exige_admin)):
+def criar(dados: NovoUsuario, request: Request, _=Depends(exige("usuarios"))):
     try:
-        uid = service.criar_usuario(_con(request), dados.login.strip(), dados.nome, dados.senha, dados.perfil)
-    except ValueError as e:
-        raise HTTPException(422, str(e))
-    except Exception:
-        raise HTTPException(409, "login já existe")
+        uid = service.criar_usuario(_con(request), dados.login, dados.nome, dados.senha, dados.perfil)
+    except service.Recusado as e:
+        _recusa(e)
     return {"id": uid}
+
+
+@router.put("/usuarios/{usuario_id}")
+def alterar(usuario_id: int, dados: Alteracao, request: Request, u=Depends(exige("usuarios"))):
+    con = _con(request)
+    try:
+        service.alterar(con, usuario_id, u["id"], request.cookies.get(COOKIE), nome=dados.nome,
+                        perfil=dados.perfil, ativo=dados.ativo, senha=dados.senha or None)
+    except service.Recusado as e:
+        _recusa(e)
+    return next(x for x in service.listar(con) if x["id"] == usuario_id)

@@ -2,6 +2,7 @@
 
 > Fonte da verdade do produto. Código que diverge desta spec é defeito.
 > Plano aprovado em 09/12/2026; workflow e mockups aprovados pelo Thiago em 09/12/2026.
+> Sprint 3 (permissões por perfil, navegação, Meu trabalho, usuários) aprovada em 09/12/2026.
 
 ## Objetivo
 
@@ -33,8 +34,8 @@ Mínimo 1 = obrigatória. Referência **sem peça piloto** não tem os papéis 0
 
 ## Funcionalidades
 
-1. **Login** com usuário e senha; sessão por cookie. Perfis: `fotografa`,
-   `consulta`, `admin`. `consulta` não envia nem apaga foto.
+1. **Login** com usuário e senha; sessão por cookie. O que cada um vê depende do
+   perfil (seção "Perfis e permissões"). Usuário desativado não entra.
 2. **Referência:** digitar o codProduto, ver como será salvo, informar se tem peça
    piloto. Referência existente abre com as fotos que já tem.
 3. **Passo a passo:** uma tela por papel, na ordem da tabela; câmera do celular;
@@ -50,6 +51,49 @@ Mínimo 1 = obrigatória. Referência **sem peça piloto** não tem os papéis 0
    seleção múltipla, campo para colar uma lista de códigos.
 8. **Detalhe:** fotos agrupadas por papel, download de cada uma, ZIP da referência.
 9. **Download em massa:** ZIP com uma pasta por codProduto.
+
+10. **Início e navegação:** o endereço raiz abre o Início do perfil. Quem só
+    digitaliza vai direto para "Nova digitalização"; os outros veem um cartão por
+    área liberada. No computador, barra lateral fixa; no celular, barra no rodapé
+    com até 4 áreas e "Mais" (o resto, Trocar senha e Sair). A barra some durante
+    a sequência de fotos. Abrir uma área fora do perfil volta ao Início com o aviso
+    "Seu perfil não tem acesso a esta área".
+11. **Meu trabalho:** cada pessoa que digitaliza vê só o próprio trabalho, com
+    filtro de período (Hoje, Ontem, Esta semana, Este mês, datas escolhidas),
+    situação (todas, concluídas, incompletas) e busca por codProduto. Resumo:
+    concluídas, incompletas e fotos enviadas no período. Lista agrupada por dia;
+    incompleta tem "Continuar".
+12. **Usuários (só administrador):** criar, trocar perfil, redefinir senha,
+    desativar e reativar. Não há exclusão. Desativar ou redefinir a senha encerra
+    as sessões abertas da pessoa. O administrador não desativa a si mesmo nem tira
+    o próprio perfil de administrador.
+13. **Trocar senha:** qualquer pessoa, com a senha atual. Senha nova com pelo
+    menos 8 caracteres (vale também na criação e na redefinição).
+
+## Perfis e permissões
+
+| Área | `digitalizacao` | `digitalizacao_relatorios` | `admin` |
+|---|---|---|---|
+| `digitalizar` | sim | sim | sim |
+| `meu_trabalho` | sim | sim | sim |
+| `referencias` | não | sim | sim |
+| `quadro_ver` | não | sim | sim |
+| `quadro_mover` | não | não | sim |
+| `relatorios` | não | sim | sim |
+| `usuarios` | não | não | sim |
+
+- `digitalizacao` (Laura): Início é a própria "Nova digitalização".
+- `digitalizacao_relatorios` (Fran) e `admin` (Thiago, Debora): Início com cartões.
+- `digitalizar`: criar referência, enviar e apagar foto, concluir; abrir uma
+  referência pelo codProduto para continuar, ver as miniaturas dela.
+- `referencias`: lista, detalhe, observação, download de foto e ZIPs.
+- `quadro_ver`, `quadro_mover` e `relatorios` chegam com a Sprint 2; a permissão
+  já existe.
+- A permissão vale no servidor: rota fora do perfil responde 403.
+- **Quem fez:** a referência conta no Meu trabalho de quem a concluiu
+  (`concluido_por`). Fotos contam para quem enviou. Se a referência volta a
+  `em_andamento`, deixa de contar como concluída para ninguém.
+- Datas do Meu trabalho no horário de Brasília (UTC−3, sem horário de verão).
 
 ## Nomes de arquivo no download
 
@@ -75,3 +119,5 @@ original: aceitos só JPEG (`.jpg`) e PNG (`.png`), até 40 MB por foto.
 - Versões antigas de uma foto (refazer substitui; o original vai para `lixeira/`).
 - App nativo (Android/iOS). É web instalável (PWA).
 - Edição de imagem (girar, recortar).
+- Login de responsáveis externos; permissão por marca, tipo ou referência;
+  recuperação de senha por e-mail (quem esquecer pede a um administrador).

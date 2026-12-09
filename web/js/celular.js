@@ -1,56 +1,36 @@
-// App do celular: login → referência → passo a passo → revisão (workflow aprovado em 09/12/2026).
-import { api, ErroApi, h, icone, toast, etiquetaStatus, dataCurta } from "./comum.js";
+// App do celular: referência → passo a passo → revisão (workflow aprovado em 09/12/2026).
+// Login em /entrar/; navegação e permissão por área em nav.js (Sprint 3).
+import { api, ErroApi, h, icone, toast, dataCurta } from "./comum.js";
 import * as fila from "./fila.js";
+import * as nav from "./nav.js";
 
 const app = document.getElementById("app");
 const camera = document.getElementById("camera");
-const E = { me: null, papeis: [], ref: null, passo: 0, previa: null, tela: "login" };
+const E = { me: null, papeis: [], ref: null, passo: 0, previa: null, tela: "" };
 
 const papel = (cod) => E.papeis.find((p) => p.codigo === cod);
 const doisDigitos = (n) => String(n).padStart(2, "0");
 
 async function iniciar() {
-  try { E.me = await api("/api/me"); E.papeis = await api("/api/papeis"); telaReferencia(); }
-  catch (_) { telaLogin(); }
+  try { E.me = await nav.montar({ area: "digitalizar", atual: "digitalizar" }); }
+  catch (_) { return; }
+  E.papeis = await api("/api/papeis");
+  const cod = new URLSearchParams(location.search).get("cod");
+  if (cod) {
+    history.replaceState(null, "", location.pathname);
+    try { E.ref = await api(`/api/referencias/${encodeURIComponent(cod)}`); telaRevisao(); }
+    catch (e) { toast(e.message); telaReferencia(); }
+  } else telaReferencia();
   fila.processar();
 }
 
-function trocar(...filhos) { app.replaceChildren(...filhos); window.scrollTo(0, 0); }
+// A barra de navegação some na sequência de fotos (a câmera e a prévia ocupam a tela) e volta no resto.
+function trocar(...filhos) { nav.esconder(E.tela === "passo"); app.replaceChildren(...filhos); window.scrollTo(0, 0); }
 
 function cabecalhoSimples() {
   return h("header", { class: "topo" }, h("div", { class: "topo-in" },
     h("span", { class: "marca" }, "Moldes"),
-    h("span", { class: "pequeno suave" }, `${E.me.login} · `,
-      h("button", { class: "link", type: "button", onclick: sair }, "Sair"))));
-}
-
-async function sair() { await api("/api/logout", { method: "POST" }).catch(() => {}); E.me = null; telaLogin(); }
-
-// 1 · Login
-function telaLogin() {
-  E.tela = "login";
-  const erro = h("p", { class: "erro", hidden: true });
-  const form = h("form", { style: "display:flex;flex-direction:column;gap:18px", onsubmit: async (ev) => {
-    ev.preventDefault();
-    const dados = new FormData(form);
-    try {
-      E.me = await api("/api/login", { method: "POST", json: { login: dados.get("login"), senha: dados.get("senha") } });
-      E.papeis = await api("/api/papeis");
-      const volta = new URLSearchParams(location.search).get("volta");
-      if (volta && volta.startsWith("/pc/")) { location.href = volta; return; }
-      telaReferencia();
-    } catch (e) { erro.textContent = e.message; erro.hidden = false; }
-  } },
-    h("label", { class: "campo" }, "Usuário", h("input", { name: "login", autocomplete: "username", required: true, autocapitalize: "off" })),
-    h("label", { class: "campo" }, "Senha", h("input", { name: "senha", type: "password", autocomplete: "current-password", required: true })),
-    erro,
-    h("button", { class: "btn btn-pri", type: "submit" }, "Entrar"));
-  trocar(h("div", { class: "corpo login" },
-    h("div", { style: "display:flex;flex-direction:column;gap:12px" },
-      h("div", { class: "logo" }, icone.camera()),
-      h("h1", { style: "font-size:32px" }, "Moldes"),
-      h("p", { class: "suave", style: "margin:0;line-height:1.5" }, "Fotos de peças, tags, fichas e moldes, identificadas pelo codProduto.")),
-    form));
+    h("span", { class: "pequeno suave" }, E.me.nome)));
 }
 
 // 2 · Referência
@@ -90,20 +70,30 @@ async function telaReferencia() {
     catch (e) { toast(e.message); comecar.disabled = false; }
   }
 
+  const hoje = h("div");
   const recentes = h("section", { style: "display:flex;flex-direction:column;gap:10px;margin-top:6px" });
   trocar(cabecalhoSimples(), h("div", { class: "corpo" },
     h("h1", { style: "font-size:26px" }, "Nova digitalização"),
     h("label", { class: "campo cod" }, "codProduto", entrada, info),
-    grupoPiloto, comecar, recentes));
+    grupoPiloto, comecar, hoje, recentes));
   entrada.focus();
 
+  // Atalho do Meu trabalho e as incompletas desta pessoa (não a lista geral, que é da área Referências).
   try {
-    const lista = (await api("/api/referencias?status=em_andamento")).slice(0, 5);
+    const [dia, pendentes] = await Promise.all([api("/api/meu-trabalho"),
+      api("/api/meu-trabalho?de=2020-01-01&situacao=incompletas")]);
+    const n = dia.resumo.concluidas;
+    hoje.replaceChildren(h("a", { class: "item-ref", href: "/meu/" },
+      h("span", { style: "display:flex;flex-direction:column;gap:2px" },
+        h("strong", { style: "font-size:15px" }, n ? `Hoje você concluiu ${n} referência${n > 1 ? "s" : ""}` : "Hoje você ainda não concluiu referências"),
+        h("span", { class: "pequeno suave" }, `${dia.resumo.fotos} foto(s) enviada(s) hoje`)),
+      h("span", { class: "pequeno", style: "font-weight:600;color:var(--azul)" }, "Ver")));
+    const lista = pendentes.dias.flatMap((d) => d.itens).slice(0, 5);
     if (lista.length) recentes.append(h("h2", { class: "suave" }, "Continuar de onde parou"),
       ...lista.map((r) => h("button", { type: "button", class: "item-ref", onclick: async () => { E.ref = await api(`/api/referencias/${r.cod_produto}`); telaRevisao(); } },
         h("span", { style: "display:flex;flex-direction:column;gap:2px" }, h("strong", { style: "font-size:17px" }, r.cod_produto),
-          h("span", { class: "pequeno suave" }, `${r.fotos} foto(s) · ${dataCurta(r.atualizado_em)}`)),
-        etiquetaStatus(r.status))));
+          h("span", { class: "pequeno suave" }, `${r.fotos} foto(s) · faltam ${r.faltantes} obrigatória(s) · ${dataCurta(r.quando)}`)),
+        h("span", { class: "etiqueta et-and" }, "Incompleta"))));
   } catch (_) {}
 }
 
@@ -251,7 +241,7 @@ fila.aoMudar(async (ev) => {
     return;
   }
   if (ev.tipo === "recusado") toast(`Foto recusada: ${ev.mensagem}`);
-  if (ev.tipo === "login") { telaLogin(); return; }
+  if (ev.tipo === "login") { nav.irParaEntrar(); return; }
   if (E.ref && ev.cod === E.ref.cod_produto && (ev.tipo === "enviado" || ev.tipo === "recusado")) {
     await recarregarRef().catch(() => {});
     if (E.tela === "passo") telaPasso(); else if (E.tela === "revisao") telaRevisao();

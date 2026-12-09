@@ -29,8 +29,9 @@ def jpeg(cor=(200, 100, 50), tamanho=(1200, 800), exif_gps=False) -> bytes:
 def app():
     cfg = Config(db_path=":memory:", cookie_secure=False, admin_login="admin", admin_senha="senha-admin")
     a = criar_app(cfg, storage=MemoriaStorage())
-    usuarios.criar_usuario(a.state.con, "deborah", "Deborah", "senha-foto", "fotografa")
-    usuarios.criar_usuario(a.state.con, "leitor", "Leitor", "senha-leitor", "consulta")
+    usuarios.criar_usuario(a.state.con, "deborah", "Deborah", "senha-foto", "admin")
+    usuarios.criar_usuario(a.state.con, "fran", "Fran", "senha-fran", "digitalizacao_relatorios")
+    usuarios.criar_usuario(a.state.con, "laura", "Laura", "senha-laura", "digitalizacao")
     return a
 
 
@@ -46,8 +47,17 @@ def cli(app):
 
 
 @pytest.fixture
-def leitor(app):
-    return _logado(app, "leitor", "senha-leitor")
+def fran(app):
+    return _logado(app, "fran", "senha-fran")
+
+
+@pytest.fixture
+def laura(app):
+    return _logado(app, "laura", "senha-laura")
+
+
+def logar(app, login, senha):
+    return _logado(app, login, senha)
 
 
 @pytest.fixture

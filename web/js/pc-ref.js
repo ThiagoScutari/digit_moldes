@@ -1,18 +1,17 @@
 import { api, h, mb, dataCurta, etiquetaStatus, icone } from "./comum.js";
+import * as nav from "./nav.js";
 
 const conteudo = document.getElementById("conteudo");
 const cod = new URLSearchParams(location.search).get("cod") || "";
 
 async function iniciar() {
-  let me;
-  try { me = await api("/api/me"); document.getElementById("quem").textContent = me.login; }
-  catch (_) { location.href = `/m/?volta=${encodeURIComponent(location.pathname + location.search)}`; return; }
+  try { await nav.montar({ area: "referencias", atual: "referencias" }); } catch (_) { return; }
   let ref, papeis;
   try { [ref, papeis] = await Promise.all([api(`/api/referencias/${encodeURIComponent(cod)}`), api("/api/papeis")]); }
   catch (e) { conteudo.append(h("p", { class: "erro" }, e.message)); return; }
   document.title = `${ref.cod_produto} · Moldes`;
   const porCodigo = Object.fromEntries(papeis.map((p) => [p.codigo, p]));
-  const podeEditar = me.perfil !== "consulta";
+  const podeEditar = true; // a observação é da área Referências, que já foi exigida acima
 
   const grupos = ref.papeis.map((c) => {
     const p = porCodigo[c], fotos = ref.fotos.filter((f) => f.papel === c);
