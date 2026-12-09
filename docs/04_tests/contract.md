@@ -25,8 +25,9 @@ São 16 tipos e 2 marcas iniciais.
 
 ## Papéis
 
-- São 7 papéis, na ordem: piloto-frente, piloto-costas, piloto-detalhe,
-  tag-frente, tag-verso, ficha-tecnica, quadro-moldes.
+- São 8 papéis, na ordem: piloto-frente, piloto-costas, piloto-detalhe,
+  tag-frente, tag-verso, ficha-tecnica, quadro-moldes, a-classificar.
+- `a-classificar` não aparece nos papéis da referência (passo a passo).
 - Obrigatórios com piloto: piloto-frente, piloto-costas, tag-frente,
   ficha-tecnica, quadro-moldes (5).
 - Obrigatórios sem piloto: tag-frente, ficha-tecnica, quadro-moldes (3).
@@ -108,6 +109,8 @@ São 16 tipos e 2 marcas iniciais.
 - Etapa sem data: detalhe, quadro e relatórios respondem sem erro; dias vazio.
 - Carga do acervo: cria as referências com as etapas da tabela, não mexe nas que
   já existem e, com `--simular`, não grava nada.
+- Fotos da carga: câmera vira quadro-moldes, ficha vira ficha-tecnica, WhatsApp
+  vira a-classificar; foto de peça define "com piloto"; repetida é ignorada.
 - Mover para etapa com responsável sem informar a pessoa: erro 422. Pessoa
   externa na Digitalização: erro 422.
 - Mover para trás reabre a etapa de destino e volta as seguintes a `pendente`.

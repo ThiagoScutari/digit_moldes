@@ -22,7 +22,9 @@ async function desenhar() {
   document.title = `${ref.cod_produto} · Moldes`;
   const porCodigo = Object.fromEntries(papeis.map((p) => [p.codigo, p]));
 
-  const grupos = ref.papeis.map((c) => {
+  // "A classificar" (fotos da carga do acervo) não está nos papéis da referência: entra só se tiver foto.
+  const comFotos = ref.fotos.some((f) => f.papel === "a-classificar") ? [...ref.papeis, "a-classificar"] : ref.papeis;
+  const grupos = comFotos.map((c) => {
     const p = porCodigo[c], fotos = ref.fotos.filter((f) => f.papel === c);
     if (!fotos.length) return null;
     return h("section", { class: "cartao grupo" },

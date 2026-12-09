@@ -1,4 +1,5 @@
 """Carga única do acervo antigo (spec: seção "Carga do acervo"). Só acrescenta; datas ficam vazias."""
+import hashlib
 import os
 import re
 import unicodedata
@@ -140,3 +141,83 @@ def aplicar(con, plano: Plano, usuario_id: int, simular: bool = False) -> dict:
             por_situacao[it.situacao] = por_situacao.get(it.situacao, 0) + 1
     return {"novas": novas, "existentes": existentes, "invalidos": plano.invalidos, "por_situacao": por_situacao,
             "simulado": simular}
+
+
+# --- Fotos (spec: Carga do acervo, tabela "Nome do arquivo | Papel") ----------
+CAMERA = re.compile(r"^\d{8}_\d{6}\.jpg( \(\d+\))?(\.jpeg)?$", re.I)
+IMAGEM = re.compile(r"\.(jpe?g|png)$", re.I)
+
+
+def papel_do_arquivo(nome: str) -> str:
+    if CAMERA.match(nome):
+        return "quadro-moldes"
+    k = _chave(os.path.splitext(nome)[0])
+    palavras = set(re.findall(r"[a-z]+", k))
+    if "ficha" in k:
+        return "ficha-tecnica"
+    if "tag" in palavras:
+        return "tag-frente"
+    if palavras & {"peca", "frt"}:
+        return "piloto-frente"
+    if "cts" in palavras:
+        return "piloto-costas"
+    return "a-classificar"
+
+
+def sem_fotos(con, plano: Plano) -> list[str]:
+    """Referências do plano que ainda não têm nenhuma foto no app (as que recebem as fotos da carga)."""
+    com = {r[0] for r in con.execute("SELECT DISTINCT cod_produto FROM foto")}
+    return [it.cod for it in plano.itens if it.cod not in com]
+
+
+def fotos_por_referencia(raiz: str, codigos) -> dict:
+    """{cod: [caminho, ...]} das pastas cujo nome começa pelo codProduto (em qualquer nível), em ordem de nome."""
+    codigos, out = set(codigos), {}
+    for pasta, subpastas, arquivos in os.walk(raiz):
+        subpastas.sort()
+        cod = None
+        for parte in os.path.relpath(pasta, raiz).split(os.sep):
+            m = re.match(r"(\d+)", parte)
+            if m:
+                cod = m.group(1)
+        if cod not in codigos:
+            continue
+        out.setdefault(cod, []).extend(os.path.join(pasta, a) for a in sorted(arquivos) if IMAGEM.search(a))
+    return out
+
+
+def carregar_fotos(con, storage, fotos: dict, usuario_id: int, simular: bool = False) -> dict:
+    """Envia pelo mesmo caminho do celular (original intacto, miniatura sem EXIF). Excesso vai para a-classificar."""
+    from app.modules.fotos import service as fotos_service
+    from app.modules.fotos.papeis import POR_CODIGO
+    por_papel, repetidas, erros, piloto = {}, 0, [], set()
+    for cod, caminhos in sorted(fotos.items()):
+        contagem, vistos = {}, set()
+        for c in caminhos:
+            papel = papel_do_arquivo(os.path.basename(c))
+            if contagem.get(papel, 0) >= POR_CODIGO[papel].maximo:
+                papel = "a-classificar"
+            with open(c, "rb") as f:
+                dados = f.read()
+            sha = hashlib.sha256(dados).hexdigest()
+            if sha in vistos:
+                repetidas += 1
+                continue
+            vistos.add(sha)
+            if papel.startswith("piloto-") and cod not in piloto:
+                piloto.add(cod)
+                if not simular:
+                    con.execute("UPDATE referencia SET tem_piloto=1, piloto_definido=1 WHERE cod_produto=?", (cod,))
+            if not simular:
+                try:
+                    fotos_service.enviar(con, storage, cod, papel, dados, usuario_id)
+                except fotos_service.Recusada as e:
+                    if e.codigo_http == 409 and "já foi enviada" in str(e):
+                        repetidas += 1
+                        continue
+                    erros.append((c, str(e)))
+                    continue
+            contagem[papel] = contagem.get(papel, 0) + 1
+            por_papel[papel] = por_papel.get(papel, 0) + 1
+    return {"por_papel": por_papel, "repetidas": repetidas, "erros": erros, "com_piloto": len(piloto),
+            "referencias": len(fotos)}

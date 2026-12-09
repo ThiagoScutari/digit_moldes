@@ -65,8 +65,11 @@ O administrador edita as duas listas no app (Cadastros).
 | 05 | `tag-verso` | Tag verso | 0 | 1 | não |
 | 06 | `ficha-tecnica` | Ficha técnica | 1 | 10 | não |
 | 07 | `quadro-moldes` | Quadro de moldes | 1 | 20 | não |
+| 08 | `a-classificar` | A classificar | 0 | 50 | não |
 
 Mínimo 1 = obrigatória. Referência **sem peça piloto** não tem os papéis 01 a 03.
+`a-classificar` não entra no passo a passo do celular: guarda as fotos da carga do
+acervo que não deu para identificar. No detalhe aparece só quando tem foto.
 
 ## Funcionalidades
 
@@ -196,7 +199,24 @@ partir da planilha `Modelagens_OPEN-ISY.xlsx` e da pasta `moldes_e_imagens`
 - Dificuldade da coluna "Classificação": BASICO = básico, MEDIO = médio,
   DIFICIL = complexo, gravada como correção à mão.
 - Referência que já existe no app não é alterada (a carga só acrescenta).
-- Peça piloto: não definida (o celular pergunta no primeiro acesso).
+- Peça piloto: não definida (o celular pergunta no primeiro acesso), a não ser
+  que a carga encontre foto da peça; aí fica "com piloto".
+- **Fotos** (`--fotos`; precisa do MinIO): só das referências da planilha que
+  ainda não têm nenhuma foto no app,
+  das pastas cujo nome começa pelo codProduto (`.jpeg`, `.jpg`, `.png`), em ordem
+  de nome. Original intacto, como no envio pelo celular; repetida (mesmo
+  sha256) é ignorada; quem enviou = quem rodou a carga.
+
+| Nome do arquivo | Papel |
+|---|---|
+| foto da câmera (`AAAAMMDD_HHMMSS.jpg…`), a que vira `.ads` no Audaces | `quadro-moldes` |
+| contém `ficha` | `ficha-tecnica` |
+| `tag` | `tag-frente` |
+| `peça`, `peca` ou `frt` | `piloto-frente` |
+| `cts` | `piloto-costas` |
+| o resto (WhatsApp e outros) | `a-classificar` |
+
+  Passou do máximo do papel: a foto vai para `a-classificar`.
 - A carga roda com `--simular` primeiro e lista o que faria.
 
 ## Relatórios

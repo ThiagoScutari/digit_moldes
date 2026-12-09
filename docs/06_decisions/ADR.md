@@ -140,4 +140,6 @@ relatórios de tempo e de entregas no período sairiam falsos. Uma etapa
 
 **Consequências.** Etapa sem data mostra "sem data", não conta dias e fica fora
 dos relatórios por período até alguém completar. Código de 7 dígitos (3124520,
-3124847) não entra (ADR-005).
+3124847) não entra (ADR-005). As fotos do acervo que o nome do arquivo não
+identifica entram no papel `a-classificar`, que fica fora do passo a passo do
+celular; classificar uma a uma pela tela fica para depois.

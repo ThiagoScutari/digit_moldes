@@ -6,7 +6,7 @@ moldes, e baixar tudo em ZIP. Leia `docs/01_object/spec.md` antes de mexer.
 ## Estado real do repositório
 
 - Remoto: github.com/ThiagoScutari/digit_moldes. No ar em https://digitmolde.thiagoscutari.com.br (09/12/2026).
-- Testes: `pytest` (120 testes). Armazenamento nos testes é `MemoriaStorage`;
+- Testes: `pytest` (122 testes). Armazenamento nos testes é `MemoriaStorage`;
   **o MinIO real ainda não foi exercitado** (nenhum MinIO disponível no primeiro ciclo).
 - Telas conferidas de ponta a ponta com Chrome headless, não em celular real.
 
@@ -20,7 +20,7 @@ python -m pytest -q                      # testes
 MINIO_ENDPOINT=memoria ADMIN_SENHA=teste COOKIE_SECURE=false uvicorn app.main:app_factory --factory --port 8011
 cp .env.example .env && docker compose up -d --build   # app + MinIO
 git config core.hooksPath .githooks      # uma vez por clone
-python scripts/carregar_acervo.py --planilha docs/acervo/Modelagens_OPEN-ISY.xlsx --acervo docs/acervo/moldes_e_imagens --simular   # carga do acervo (ADR-007)
+python scripts/carregar_acervo.py --planilha docs/acervo/Modelagens_OPEN-ISY.xlsx --acervo docs/acervo/moldes_e_imagens --fotos --simular   # carga do acervo (ADR-007)
 ```
 
 Entrada: `http://<host>:8011/` → `/inicio/` (login em `/entrar/`). Telas: `/m/` digitalizar,

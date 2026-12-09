@@ -79,3 +79,30 @@ def test_script_simular(app, tmp_path, capsys):
     usuarios.garantir_admin(conectar(str(db)), "admin", "senha-admin")
     assert carregar_acervo.main(["--planilha", planilha, "--acervo", pasta, "--db", str(db), "--simular"]) == 0
     assert "novas: 5" in capsys.readouterr().out
+
+
+def test_papel_do_arquivo():
+    p = acervo.papel_do_arquivo
+    assert p("20261201_153418.jpg.jpeg") == p("20261124_150800.jpg (1).jpeg") == p("20261125_144006.jpg") == "quadro-moldes"
+    assert p("62201569ficha.jpeg") == p("362202395 ficha.jpeg") == "ficha-tecnica"
+    assert p("TAG.jpeg") == "tag-frente" and p("PEÇA.jpeg") == p("FRT.jpeg") == "piloto-frente" and p("cts.jpeg") == "piloto-costas"
+    assert p("WhatsApp Image 2026-12-01 at 10.00.00.jpeg") == p("442202476.jpeg") == "a-classificar"
+
+
+def test_fotos_da_carga(app, cli, tmp_path):
+    from .conftest import jpeg
+    _carregar(app, tmp_path)
+    pasta = tmp_path / "acervo" / "22202903 - AMC"
+    pasta.mkdir(parents=True)
+    camera = jpeg()
+    for nome, dados in (("20261201_153418.jpg.jpeg", camera), ("20261201_160000.jpg.jpeg", camera),
+                        ("WhatsApp Image 1.jpeg", jpeg()), ("PEÇA.jpeg", jpeg()), ("22202903.adsx", b"x")):
+        (pasta / nome).write_bytes(dados)
+    adm = app.state.con.execute("SELECT id FROM usuario WHERE login='admin'").fetchone()["id"]
+    fotos = acervo.fotos_por_referencia(str(tmp_path / "acervo"), ["22202903"])
+    r = acervo.carregar_fotos(app.state.con, app.state.storage, fotos, adm)
+    assert r["por_papel"] == {"quadro-moldes": 1, "a-classificar": 1, "piloto-frente": 1} and r["repetidas"] == 1
+    d = cli.get("/api/referencias/22202903").json()
+    assert d["tem_piloto"] and "a-classificar" not in d["papeis"]
+    assert sorted(f["papel"] for f in d["fotos"]) == ["a-classificar", "piloto-frente", "quadro-moldes"]
+    assert cli.get("/api/referencias/22202903/zip").status_code == 200
