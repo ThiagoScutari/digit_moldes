@@ -26,16 +26,22 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
-    # Na VPS: confirmar rede, certresolver e entrypoint (docs/rules/subir_para_VPS.md, seção 0)
-    # e então descomentar.
-    # networks: [default, traefik]
-    # labels:
-    #   - "traefik.enable=true"
-    #   - "traefik.docker.network=NOME_DA_REDE_DO_TRAEFIK"
-    #   - "traefik.http.routers.moldes.rule=Host(`digitmolde.thiagoscutari.com.br`)"
-    #   - "traefik.http.routers.moldes.entrypoints=websecure"
-    #   - "traefik.http.routers.moldes.tls.certresolver=le"
-    #   - "traefik.http.services.moldes.loadbalancer.server.port=8000"
+    # Valores conferidos na VPS em 09/12/2026 (docs/07_deploy/deploy.md):
+    # rede n8n-traefik_app_network, certresolver le, entrypoints web/websecure.
+    networks: [default, traefik]
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=n8n-traefik_app_network"
+      - "traefik.http.routers.moldes.rule=Host(`digitmolde.thiagoscutari.com.br`)"
+      - "traefik.http.routers.moldes.entrypoints=websecure"
+      - "traefik.http.routers.moldes.tls.certresolver=le"
+      - "traefik.http.services.moldes.loadbalancer.server.port=8000"
+      # http -> https (quem digita o domínio sem https não cai no 404 do Traefik)
+      - "traefik.http.routers.moldes-http.rule=Host(`digitmolde.thiagoscutari.com.br`)"
+      - "traefik.http.routers.moldes-http.entrypoints=web"
+      - "traefik.http.routers.moldes-http.middlewares=moldes-https"
+      - "traefik.http.middlewares.moldes-https.redirectscheme.scheme=https"
+      - "traefik.http.middlewares.moldes-https.redirectscheme.permanent=true"
 
   moldes-minio:
     image: minio/minio:RELEASE.2025-04-22T22-12-26Z
@@ -54,3 +60,9 @@ services:
 volumes:
   moldes-dados:
   moldes-minio-dados:
+
+networks:
+  default:
+  traefik:
+    external: true
+    name: n8n-traefik_app_network
