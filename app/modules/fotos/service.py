@@ -6,7 +6,7 @@ from PIL import Image, ImageOps
 from app.db import agora
 from app.modules.referencias import service as referencias
 
-from .papeis import POR_CODIGO, nome_arquivo, obrigatorios, papeis_da_referencia
+from .papeis import A_CLASSIFICAR, POR_CODIGO, nome_arquivo, obrigatorios, papeis_da_referencia
 
 LADO_MINIATURA = 400
 FORMATOS = {"JPEG": ("jpg", "image/jpeg"), "PNG": ("png", "image/png")}
@@ -45,7 +45,7 @@ def enviar(con, storage, cod: str, papel: str, dados: bytes, usuario_id: int) ->
     if papel not in POR_CODIGO:
         raise Recusada(f"papel desconhecido: {papel}", 422)
     p = POR_CODIGO[papel]
-    if p not in papeis_da_referencia(bool(r["tem_piloto"])):
+    if p not in papeis_da_referencia(bool(r["tem_piloto"])) and papel != A_CLASSIFICAR:
         raise Recusada(f"{p.nome}: esta referência não tem peça piloto", 422)
     try:
         img = Image.open(io.BytesIO(dados))

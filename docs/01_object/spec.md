@@ -65,8 +65,11 @@ O administrador edita as duas listas no app (Cadastros).
 | 05 | `tag-verso` | Tag verso | 0 | 1 | não |
 | 06 | `ficha-tecnica` | Ficha técnica | 1 | 10 | não |
 | 07 | `quadro-moldes` | Quadro de moldes | 1 | 20 | não |
+| 08 | `a-classificar` | A classificar | 0 | 50 | não |
 
 Mínimo 1 = obrigatória. Referência **sem peça piloto** não tem os papéis 01 a 03.
+`a-classificar` não entra no passo a passo do celular: guarda as fotos da carga do
+acervo que não deu para identificar. No detalhe aparece só quando tem foto.
 
 ## Funcionalidades
 
@@ -137,19 +140,24 @@ Mínimo 1 = obrigatória. Referência **sem peça piloto** não tem os papéis 0
 | 1 | `recebido` | Recebido AMC | registro | não |
 | 2 | `digitalizacao` | Digitalização | interno | não |
 | 3 | `variante` | Variante | interno ou externo | sim |
-| 4 | `conferencia` | Conferência | interno ou externo | não |
-| 5 | `graduacao` | Graduação | interno ou externo | sim |
-| 6 | `entregue` | Entregue AMC | registro | não |
-| 7 | `faturado` | Faturado | registro | não |
+| 4 | `conferencia` | Conferência | interno ou externo | sim |
+| 5 | `conversao` | Conversão | interno ou externo | não |
+| 6 | `graduacao` | Graduação | interno ou externo | sim |
+| 7 | `entregue` | Entregue AMC | registro | não |
+| 8 | `faturado` | Faturado | registro | não |
 
 - Status de uma etapa: `pendente`, `em_andamento`, `concluida`, `nao_se_aplica`.
+- **Conversão** = passar o molde do Audaces (`.adsx`) para o Modaris (`.mdl`).
+  Algumas referências são entregues só digitalizadas e convertidas: Variante,
+  Conferência e Graduação ficam com a equipe interna da AMC e, aqui, como
+  "não se aplica" (decisão do Thiago, 09/12/2026).
 - "registro" = só data e hora e quem registrou (sem responsável); Faturado aceita
   o número da NF.
 - **Posição** da referência = a etapa de maior ordem que está em andamento ou
   concluída. É a coluna do quadro e a "Etapa" da lista.
 - **Mover para uma etapa adiante:** conclui a etapa da posição (se em andamento),
-  marca como `nao_se_aplica` as puladas (só Variante e Graduação podem; outra no
-  meio: erro 409) e inicia a etapa de destino com o responsável escolhido (etapa
+  marca como `nao_se_aplica` as puladas (só Variante, Conferência e Graduação
+  podem; outra no meio: erro 409) e inicia a etapa de destino com o responsável escolhido (etapa
   "registro" é concluída na hora). Responsável obrigatório nas etapas com
   responsável; Digitalização só aceita interno.
 - **Mover para trás:** a etapa de destino volta a `em_andamento` (etapa
@@ -167,6 +175,49 @@ Mínimo 1 = obrigatória. Referência **sem peça piloto** não tem os papéis 0
   conta até hoje). O detalhe mostra a etapa atual e, abaixo, o histórico das
   etapas e das mudanças; "Mover etapa" pergunta o destino. O ciclo mostra os dias
   do Recebido AMC até a Entrega AMC (ou até hoje).
+- **Sem data:** etapas carregadas do acervo antigo (seção "Carga do acervo")
+  ficam sem entrada e saída até alguém completar. Sem data, a etapa mostra
+  "sem data", não conta dias e fica fora dos relatórios por período.
+
+## Carga do acervo
+
+Carga única (`scripts/carregar_acervo.py`) do trabalho feito antes do app, a
+partir da planilha `Modelagens_OPEN-ISY.xlsx` e da pasta `moldes_e_imagens`
+(ficam em `docs/acervo/`, fora do git).
+
+| Situação na planilha | Etapas concluídas | Não se aplica |
+|---|---|---|
+| Conferidos e Graduados | Recebido, Digitalização, Conferência, Conversão, Graduação, Entregue | Variante |
+| Digitalizados e Convertidos | Recebido, Digitalização, Conversão, Entregue | Variante, Conferência, Graduação |
+| Digitalizado - sem informações | Recebido, Digitalização, Entregue | Variante, Conferência, Graduação (Conversão também; corrigir à mão se precisar) |
+| Modelagem para Fazer (coluna A) | Recebido; Digitalização em andamento | |
+
+- Datas vazias (seção Etapas, "Sem data"); `registrado_por` = quem rodou a carga.
+- Responsável só quando o acervo mostra: Conferência com Debora (pasta
+  `CONFERIDOS DÉBORA`) ou Mana (pasta `CONFERIDOS MANA` ou "Mana" na planilha).
+  O resto fica vazio para manutenção.
+- Dificuldade da coluna "Classificação": BASICO = básico, MEDIO = médio,
+  DIFICIL = complexo, gravada como correção à mão.
+- Referência que já existe no app não é alterada (a carga só acrescenta).
+- Peça piloto: não definida (o celular pergunta no primeiro acesso), a não ser
+  que a carga encontre foto da peça; aí fica "com piloto".
+- **Fotos** (`--fotos`; precisa do MinIO): só das referências da planilha que
+  ainda não têm nenhuma foto no app,
+  das pastas cujo nome começa pelo codProduto (`.jpeg`, `.jpg`, `.png`), em ordem
+  de nome. Original intacto, como no envio pelo celular; repetida (mesmo
+  sha256) é ignorada; quem enviou = quem rodou a carga.
+
+| Nome do arquivo | Papel |
+|---|---|
+| foto da câmera (`AAAAMMDD_HHMMSS.jpg…`), a que vira `.ads` no Audaces | `quadro-moldes` |
+| contém `ficha` | `ficha-tecnica` |
+| `tag` | `tag-frente` |
+| `peça`, `peca` ou `frt` | `piloto-frente` |
+| `cts` | `piloto-costas` |
+| o resto (WhatsApp e outros) | `a-classificar` |
+
+  Passou do máximo do papel: a foto vai para `a-classificar`.
+- A carga roda com `--simular` primeiro e lista o que faria.
 
 ## Relatórios
 

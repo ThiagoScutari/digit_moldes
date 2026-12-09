@@ -11,10 +11,11 @@ ETAPAS = (
     Etapa(1, "recebido", "Recebido AMC", "registro", False),
     Etapa(2, "digitalizacao", "Digitalização", "interno", False),
     Etapa(3, "variante", "Variante", "interno ou externo", True),
-    Etapa(4, "conferencia", "Conferência", "interno ou externo", False),
-    Etapa(5, "graduacao", "Graduação", "interno ou externo", True),
-    Etapa(6, "entregue", "Entregue AMC", "registro", False),
-    Etapa(7, "faturado", "Faturado", "registro", False),
+    Etapa(4, "conferencia", "Conferência", "interno ou externo", True),
+    Etapa(5, "conversao", "Conversão", "interno ou externo", False),
+    Etapa(6, "graduacao", "Graduação", "interno ou externo", True),
+    Etapa(7, "entregue", "Entregue AMC", "registro", False),
+    Etapa(8, "faturado", "Faturado", "registro", False),
 )
 POR_CODIGO = {e.codigo: e for e in ETAPAS}
 INDICE = {e.codigo: i for i, e in enumerate(ETAPAS)}

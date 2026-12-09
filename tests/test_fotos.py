@@ -7,9 +7,9 @@ from app.modules.fotos.papeis import PAPEIS, obrigatorios
 from .conftest import enviar, jpeg
 
 
-def test_sete_papeis_na_ordem():
+def test_oito_papeis_na_ordem():
     assert [p.codigo for p in PAPEIS] == ["piloto-frente", "piloto-costas", "piloto-detalhe",
-                                         "tag-frente", "tag-verso", "ficha-tecnica", "quadro-moldes"]
+                                         "tag-frente", "tag-verso", "ficha-tecnica", "quadro-moldes", "a-classificar"]
 
 
 def test_obrigatorios():

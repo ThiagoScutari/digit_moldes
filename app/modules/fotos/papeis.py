@@ -21,13 +21,15 @@ PAPEIS: tuple[Papel, ...] = (
     Papel(5, "tag-verso", "Tag verso", 0, 1, False, "Verso da tag, se tiver anotações."),
     Papel(6, "ficha-tecnica", "Ficha técnica", 1, 10, False, "Uma foto por página, em pé e inteira."),
     Papel(7, "quadro-moldes", "Quadro de moldes", 1, 20, False, "Uma foto por quadro. Resolução original."),
+    Papel(8, "a-classificar", "A classificar", 0, 50, False, "Foto do acervo antigo ainda sem papel."),
 )
+A_CLASSIFICAR = "a-classificar"  # fora do passo a passo (spec)
 
 POR_CODIGO = {p.codigo: p for p in PAPEIS}
 
 
 def papeis_da_referencia(tem_piloto: bool) -> list[Papel]:
-    return [p for p in PAPEIS if tem_piloto or not p.so_com_piloto]
+    return [p for p in PAPEIS if (tem_piloto or not p.so_com_piloto) and p.codigo != A_CLASSIFICAR]
 
 
 def obrigatorios(tem_piloto: bool) -> list[str]:
