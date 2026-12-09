@@ -22,6 +22,17 @@ STATUS = ("pendente", "em_andamento", "concluida", "nao_se_aplica")
 FEITAS = ("concluida", "nao_se_aplica")
 
 
+def dias_entre(inicio: str | None, fim: str | None = None) -> int | None:
+    """Dias corridos no calendário de Brasília, de `inicio` até `fim` (ou hoje). Mesmo dia = 0."""
+    from datetime import datetime, timezone
+    from app.modules.referencias.service import BRASILIA
+    if not inicio:
+        return None
+    a = datetime.fromisoformat(inicio).astimezone(BRASILIA).date()
+    b = (datetime.fromisoformat(fim) if fim else datetime.now(timezone.utc)).astimezone(BRASILIA).date()
+    return (b - a).days
+
+
 class Recusada(ValueError):
     def __init__(self, mensagem: str, codigo_http: int = 409):
         super().__init__(mensagem)
@@ -114,11 +125,11 @@ def mover(con, cod: str, para: str, usuario_id: int, pessoa_id: int | None = Non
         raise Recusada(f"a referência já está em {destino.nome}")
 
     if t > p:
-        for e in ETAPAS[p + 1:t]:  # as do meio
+        for i, e in enumerate(ETAPAS[:t]):  # sequência estrita: todas as anteriores feitas
             st = ls[e.codigo]["status"] if e.codigo in ls else "pendente"
-            if st in FEITAS or e.codigo == "recebido":
-                continue  # Recebido pode ficar sem registro (spec: fora de ordem)
-            if not e.pode_pular:
+            if i == p or st in FEITAS:
+                continue
+            if i < p or not e.pode_pular:
                 raise Recusada(f"não dá para pular {e.nome}")
         pessoa_ok = _validar_pessoa(con, destino, pessoa_id)
         if p >= 0 and ls[ETAPAS[p].codigo]["status"] == "em_andamento":
@@ -159,9 +170,13 @@ def concluir(con, cod: str, etapa: str, usuario_id: int) -> None:
 
 # --- Digitalização automática (spec) ---------------------------------------
 def iniciar_digitalizacao(con, cod: str, usuario) -> None:
-    if linhas(con, cod).get("digitalizacao"):
+    """Celular abriu a referência. Sem Recebido AMC, registra agora (decisão do Thiago, 09/12): a ordem fica garantida."""
+    ls = linhas(con, cod)
+    if ls.get("digitalizacao"):
         return
     t = agora()
+    if "recebido" not in ls:
+        _gravar(con, cod, "recebido", "concluida", usuario["id"], inicio=t, fim=t, agora_=t)
     _gravar(con, cod, "digitalizacao", "em_andamento", usuario["id"],
             pessoa_id=cadastros.pessoa_do_usuario(con, usuario["nome"]), inicio=t, agora_=t)
 
@@ -219,13 +234,22 @@ def descrever(con, cod: str) -> dict:
                        "pessoa_id": p["id"] if p else None, "pessoa": p["nome"] if p else None,
                        "pessoa_tipo": p["tipo"] if p else None,
                        "inicio_em": r["inicio_em"] if r else None, "fim_em": r["fim_em"] if r else None,
-                       "nf": r["nf"] if r else None})
+                       "nf": r["nf"] if r else None,
+                       "dias": dias_entre(r["inicio_em"], r["fim_em"]) if r and e.responsavel != "registro" else None})
     usuarios = dict(con.execute("SELECT id, nome FROM usuario"))
     historico = [{"etapa": h["etapa"], "etapa_nome": POR_CODIGO[h["etapa"]].nome, "de": h["de_status"],
                   "para": h["para_status"], "pessoa": pessoas[h["pessoa_id"]]["nome"] if h["pessoa_id"] in pessoas else None,
                   "nf": h["nf"], "usuario": usuarios.get(h["usuario_id"]), "em": h["em"]}
                  for h in con.execute("SELECT * FROM etapa_historico WHERE cod_produto=? ORDER BY id DESC", (cod,))]
-    return {"posicao": posicao({k: v["status"] for k, v in ls.items()}), "etapas": etapas, "historico": historico}
+    def fim(cod_etapa):
+        r = ls.get(cod_etapa)
+        return r["fim_em"] if r and r["status"] == "concluida" else None
+    recebido, entregue, faturado = fim("recebido"), fim("entregue"), fim("faturado")
+    ciclo = {"recebido_em": recebido, "entregue_em": entregue, "faturado_em": faturado,
+             "dias_ate_entrega": dias_entre(recebido, entregue),  # sem entrega: até hoje
+             "entregue": bool(entregue), "dias_ate_faturar": dias_entre(entregue, faturado)}
+    return {"posicao": posicao({k: v["status"] for k, v in ls.items()}), "etapas": etapas, "historico": historico,
+            "ciclo": ciclo}
 
 
 def definicoes() -> list[dict]:

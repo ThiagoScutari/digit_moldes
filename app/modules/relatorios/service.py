@@ -20,6 +20,7 @@ RELATORIOS = (
     Relatorio("entregues", "Entregues por data", "Entregues na AMC no período", True, None),
     Relatorio("recebidas", "Recebidas por data", "Recebidas da AMC no período", True, None),
     Relatorio("tempo-etapa", "Tempo por etapa", "Tempo médio de cada etapa por responsável, nas concluídas no período", True, None),
+    Relatorio("ciclo-amc", "Do recebimento à entrega", "Dias do Recebido AMC até a Entrega AMC, nas entregues no período", True, None),
 )
 POR_CODIGO = {r.codigo: r for r in RELATORIOS}
 
@@ -151,12 +152,22 @@ def gerar(con, codigo: str, de: str = "", ate: str = "", marca: str = "", tipo: 
                     continue
                 if pessoa_id and r["pessoa_id"] != pessoa_id:
                     continue
-                dur = (datetime.fromisoformat(r["fim_em"]) - datetime.fromisoformat(r["inicio_em"])).total_seconds() / 86400
+                dur = etapas.dias_entre(r["inicio_em"], r["fim_em"])
                 grupos.setdefault((etapas.INDICE[r["etapa"]], r["pessoa_id"]), []).append(dur)
         for (i, pid), durs in sorted(grupos.items(), key=lambda x: x[0][0]):
             p = pessoas.get(pid)
             linhas.append([etapas.ETAPAS[i].nome, p["nome"] if p else "(sem responsável)", p["tipo"] if p else "",
                            len(durs), round(sum(durs) / len(durs), 1)])
+
+    elif codigo == "ciclo-amc":
+        colunas = ["codProduto", "Tipo", "Marca", "Recebido AMC em", "Entregue AMC em", "Dias"]
+        achados = [(cod, ls["recebido"], ls["entregue"]) for cod, ls in linhas_etapa.items()
+                   if "entregue" in ls and ls["entregue"]["status"] == "concluida" and no_periodo(ls["entregue"]["fim_em"])
+                   and "recebido" in ls and ls["recebido"]["status"] == "concluida"]
+        for cod, rec, ent in sorted(achados, key=lambda x: x[2]["fim_em"]):
+            linhas.append(ident(cod) + [_local(rec["fim_em"]), _local(ent["fim_em"]), etapas.dias_entre(rec["fim_em"], ent["fim_em"])])
+        if linhas:
+            linhas.append(["Média", "", "", "", "", round(sum(l[5] for l in linhas) / len(linhas), 1)])
 
     filtros = []
     if rel.usa_periodo:
@@ -171,7 +182,8 @@ def gerar(con, codigo: str, de: str = "", ate: str = "", marca: str = "", tipo: 
         filtros.append(f"Responsável: {pessoas[pessoa_id]['nome']}")
     return {"codigo": codigo, "nome": rel.nome, "descricao": rel.descricao, "de": d0.isoformat(), "ate": d1.isoformat(),
             "filtros": filtros, "gerado_em": datetime.now(BRASILIA).strftime("%d/%m/%Y %H:%M"),
-            "colunas": colunas, "linhas": linhas, "total": len(linhas) - (1 if codigo == "por-etapa" else 0)}
+            "colunas": colunas, "linhas": linhas,
+            "total": len(linhas) - (1 if codigo == "por-etapa" or (codigo == "ciclo-amc" and linhas) else 0)}
 
 
 # --- Exportação -------------------------------------------------------------

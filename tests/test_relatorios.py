@@ -18,7 +18,7 @@ def _montar(cli):
 
 
 def test_sao_9():
-    assert len(RELATORIOS) == 9
+    assert len(RELATORIOS) == 10
 
 
 @pytest.mark.parametrize("codigo", [r.codigo for r in RELATORIOS])
@@ -44,6 +44,8 @@ def test_a_faturar_e_filtro_de_marca(cli):
     assert [l[0] for l in r["linhas"]] == ["22202902"] and r["linhas"][0][-1] == "77"
     r = cli.get("/api/relatorios/entregues?marca=22").json()
     assert [l[0] for l in r["linhas"]] == ["22202902"] and r["filtros"][-1] == "Marca: Open"
+    r = cli.get("/api/relatorios/ciclo-amc").json()
+    assert [l[0] for l in r["linhas"]] == ["22202902", "3442400152", "Média"] and r["linhas"][-1][-1] == 0 and r["total"] == 2
     r = cli.get("/api/relatorios/por-etapa").json()
     assert r["linhas"][-1] == ["Total", 0, 2, 2]
 

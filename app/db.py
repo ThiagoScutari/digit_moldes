@@ -132,6 +132,11 @@ def migrar(con: sqlite3.Connection) -> None:
         "SELECT cod_produto, 'digitalizacao', CASE status WHEN 'completa' THEN 'concluida' ELSE 'em_andamento' END, "
         "criado_em, CASE status WHEN 'completa' THEN COALESCE(concluido_em, atualizado_em) END, criado_por "
         "FROM referencia r WHERE NOT EXISTS (SELECT 1 FROM etapa_referencia e WHERE e.cod_produto = r.cod_produto)")
+    # Etapas em sequência estrita: referência sem Recebido AMC ganha o registro na data em que foi criada.
+    con.execute(
+        "INSERT INTO etapa_referencia (cod_produto, etapa, status, inicio_em, fim_em, registrado_por) "
+        "SELECT cod_produto, 'recebido', 'concluida', criado_em, criado_em, criado_por FROM referencia r "
+        "WHERE NOT EXISTS (SELECT 1 FROM etapa_referencia e WHERE e.cod_produto = r.cod_produto AND e.etapa = 'recebido')")
 
 
 def agora() -> str:

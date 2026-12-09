@@ -71,8 +71,8 @@ async function gerar() {
     info.textContent = `${r.total} registro(s) · gerado em ${r.gerado_em}`;
     tabela.replaceChildren(r.linhas.length ? h("table", { style: "min-width:0" },
       h("thead", {}, h("tr", {}, r.colunas.map((c) => h("th", {}, c)))),
-      h("tbody", {}, r.linhas.map((l) => h("tr", { style: l[0] === "Total" ? "font-weight:700" : "" }, l.map((v, i) =>
-        h("td", { class: typeof v === "number" ? "dir" : "" }, i === r.colunas.indexOf("codProduto") && v ? h("a", { href: `/pc/ref.html?cod=${v}` }, v) : v ?? ""))))))
+      h("tbody", {}, r.linhas.map((l) => h("tr", { style: ["Total", "Média"].includes(l[0]) ? "font-weight:700" : "" }, l.map((v, i) =>
+        h("td", { class: typeof v === "number" ? "dir" : "" }, i === r.colunas.indexOf("codProduto") && /^\d+$/.test(v) ? h("a", { href: `/pc/ref.html?cod=${v}` }, v) : v ?? ""))))))
       : h("p", { class: "suave", style: "padding:16px;margin:0" }, "Nenhum registro com esses filtros."));
   } catch (e) { tabela.replaceChildren(h("p", { class: "erro", style: "padding:16px;margin:0" }, e.message)); }
 }

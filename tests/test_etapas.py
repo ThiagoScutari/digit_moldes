@@ -94,3 +94,27 @@ def test_recebimento(cli, laura):
     laura.post("/api/referencias", json={"cod_produto": "362202589", "tem_piloto": True})
     d = laura.get("/api/referencias/362202589").json()
     assert d["tem_piloto"] and d["piloto_definido"] and d["posicao"] == "digitalizacao"
+
+
+def test_celular_registra_recebido_e_sequencia_estrita(app, cli, laura):
+    laura.post("/api/referencias", json={"cod_produto": "22202902", "tem_piloto": False})
+    d = cli.get("/api/referencias/22202902").json()
+    rec = next(e for e in d["etapas"] if e["codigo"] == "recebido")
+    assert rec["status"] == "concluida" and rec["fim_em"]
+    assert d["ciclo"]["recebido_em"] == rec["fim_em"] and d["ciclo"]["dias_ate_entrega"] == 0
+    assert next(e for e in d["etapas"] if e["codigo"] == "digitalizacao")["dias"] == 0
+    app.state.con.execute("DELETE FROM etapa_referencia WHERE cod_produto='22202902' AND etapa='recebido'")
+    r = cli.post("/api/referencias/22202902/mover", json={"para": "conferencia", "pessoa_id": _pessoa(cli, "Fran")})
+    assert r.status_code == 409 and "Recebido" in r.json()["detail"]
+
+
+def test_migracao_da_recebido_as_antigas(tmp_path):
+    from app.db import conectar
+    con = conectar(str(tmp_path / "m.db"))
+    con.execute("INSERT INTO referencia (cod_produto, tem_piloto, status, criado_em, atualizado_em) "
+                "VALUES ('22202902', 0, 'em_andamento', '2026-11-01T12:00:00+00:00', '2026-11-01T12:00:00+00:00')")
+    con.execute("DELETE FROM etapa_referencia")
+    from app.db import migrar
+    migrar(con)
+    st = dict(con.execute("SELECT etapa, inicio_em FROM etapa_referencia WHERE cod_produto='22202902'").fetchall())
+    assert st == {"digitalizacao": "2026-11-01T12:00:00+00:00", "recebido": "2026-11-01T12:00:00+00:00"}
