@@ -12,6 +12,16 @@ o código.
 | `22202902` | `22202902` |
 | `0000` | erro 422 |
 | `ABC123` | erro 422 |
+| `2220290` (7 dígitos) | erro 422 |
+| `12345678901` (11 dígitos) | erro 422 |
+
+| codProduto | Tipo | Marca |
+|---|---|---|
+| `22202409` | `2` Calça | `22` Open |
+| `362202589` | `36` Blusa | `22` Open |
+| `3442400152` | `344` Vestido Longo | `24` Isy |
+
+São 16 tipos e 2 marcas iniciais.
 
 ## Papéis
 
@@ -42,7 +52,7 @@ o código.
 ## Acesso
 
 - Sem login: 401 em toda rota `/api/` exceto `/api/login`, `/api/logout` e `/api/health`.
-- São 3 perfis e 7 áreas; a matriz da spec é a de `app/modules/usuarios/permissoes.py`.
+- São 3 perfis e 8 áreas; a matriz da spec é a de `app/modules/usuarios/permissoes.py`.
 - Cada rota protegida por área responde 403 a todo perfil sem a área e não responde
   403 a quem tem (teste percorre a matriz inteira).
 - `digitalizacao` cria referência, envia foto e abre a referência pelo código, mas
@@ -67,3 +77,45 @@ o código.
 - Fotos do resumo são só as enviadas pela pessoa no período.
 - Cada pessoa vê só o próprio trabalho.
 - O dia é o de Brasília: conclusão às 01:00 UTC conta no dia anterior.
+
+## Classificação
+
+| Painéis | Modelagem complexa | Dificuldade |
+|---|---|---|
+| 5 | não | basico |
+| 6 | não | medio |
+| 7 | não | medio |
+| 8 | não | complexo |
+| 3 | sim | complexo |
+| (vazio) | não | (vazio) |
+
+- Correção à mão vale sobre o cálculo e grava quem e quando; voltar ao automático
+  recalcula.
+- Limites alterados em Cadastros mudam o cálculo das próximas classificações.
+
+## Etapas
+
+- São 7 etapas, na ordem: recebido, digitalizacao, variante, conferencia,
+  graduacao, entregue, faturado.
+- Podem pular: variante, graduacao (2).
+- Criar referência no celular registra o Recebido AMC (se faltava) e inicia a
+  Digitalização; concluir a referência conclui a Digitalização.
+- Mover adiante com o Recebido AMC pendente: erro 409.
+- Dias da etapa: entrada e saída no mesmo dia = 0; ciclo conta do Recebido até a
+  Entrega.
+- Mover adiante pulando Conferência: erro 409. Pulando Variante: ela fica
+  `nao_se_aplica`.
+- Mover para etapa com responsável sem informar a pessoa: erro 422. Pessoa
+  externa na Digitalização: erro 422.
+- Mover para trás reabre a etapa de destino e volta as seguintes a `pendente`.
+- Toda mudança cria linha no histórico com usuário, data e hora.
+- Recebimento: códigos novos viram referência com Recebido AMC concluído;
+  existentes só ganham o registro; inválidos voltam listados, sem erro geral.
+- Referência recebida pede a peça piloto no primeiro acesso pelo celular.
+
+## Relatórios
+
+- São 10 relatórios. Cada um responde em JSON, `.xlsx` e `.pdf`.
+- `a-faturar` lista só entregues sem Faturado concluído.
+- `ciclo-amc` traz os dias do Recebido à Entrega e a média na última linha.
+- Filtro de marca e tipo restringe todas as linhas.

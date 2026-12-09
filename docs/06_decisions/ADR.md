@@ -33,6 +33,7 @@ Fila offline depende de IndexedDB do navegador.
 
 **Medição.** 25 referências de exemplo em `docs/contexto.md`: todas só dígitos,
 de 8 a 10 caracteres. Por isso o limite aceito é 6 a 12, com folga.
+(Emendado no ADR-005: passou a 8 a 10, porque tipo e marca saem das posições.)
 
 **Alternativas descartadas.** Guardar como digitado: duplicaria a mesma peça.
 
@@ -72,3 +73,47 @@ SQLite sem ORM com poucas colunas novas.
 **Consequências.** Mudar o que um perfil vê é editar a matriz (spec e
 `permissoes.py`, conferidos pelo auditor). Renomear ou apagar coluna exige um
 ADR novo.
+
+## ADR-005
+### Tipo e marca calculados do codProduto; etapas com posição
+
+**Status:** Aceito em 09/12/2026 (Sprint 2).
+
+**Decisão.** Tipo e marca não são gravados na referência: saem do codProduto na
+leitura (o resto à esquerda dos 7 últimos dígitos e os 2 antes dos 5 últimos), e
+os nomes vêm das tabelas `tipo_peca` e `marca`. O codProduto aceito passa a ter
+8 a 10 dígitos. Cada etapa iniciada vira uma linha em `etapa_referencia`; sem
+linha, a etapa está pendente. A posição da referência no quadro é a etapa de
+maior ordem iniciada ou concluída. Exportação com `openpyxl` (.xlsx) e `fpdf2`
+(.pdf), ambas em Python puro.
+
+**Alternativas descartadas.** Gravar tipo e marca: duplicaria o que o código já
+diz e poderia divergir. Uma coluna "etapa atual" na referência: perde as datas de
+cada etapa, que os relatórios precisam. WeasyPrint para PDF: exige bibliotecas do
+sistema na imagem.
+
+**Consequências.** Corrigir o nome de um tipo corrige todas as referências na
+hora. Código fora de 8 a 10 dígitos não entra mais; os antigos ficam sem tipo.
+
+## ADR-006
+### Uma conexão SQLite compartilhada, com trava
+
+**Status:** Aceito em 09/12/2026 (Sprint 2).
+
+**Contexto.** As rotas síncronas do FastAPI rodam numa pool de threads e todas
+usavam a mesma `sqlite3.Connection`. No teste ponta a ponta da Sprint 2, o detalhe
+pediu várias miniaturas juntas e uma delas voltou 500 (`sqlite3.InterfaceError`).
+O erro já podia acontecer desde a Sprint 1; só não tinha aparecido.
+
+**Decisão.** `app/db.py` embrulha a conexão em `ConexaoSegura`: `execute`,
+`executemany` e `executescript` rodam dentro de uma `RLock` e devolvem as linhas
+já lidas, então nenhum cursor fica aberto fora da trava. Vale porque o app usa
+autocommit e não tem transação de vários comandos.
+
+**Alternativas descartadas.** Uma conexão por requisição: muda todas as rotas e o
+`app.state.con` dos testes. Rotas `async`: rodariam no laço de eventos e
+bloqueariam o servidor nas leituras do MinIO.
+
+**Consequências.** As consultas ficam em fila, o que é irrelevante no volume da
+Debora. Uma transação de vários comandos, se vier, precisa segurar a trava inteira.
+

@@ -56,8 +56,10 @@ async function telaReferencia() {
         const r = await api(`/api/referencias/normalizar?cod=${encodeURIComponent(v)}`);
         normalizado = r.cod_produto; existe = r.existe;
         info.className = "ok";
-        info.replaceChildren("Será salvo como ", h("strong", {}, r.cod_produto), existe ? " · já existe, abre para completar" : " · referência nova");
-        grupoPiloto.hidden = existe;
+        const peca = [r.tipo_nome, r.marca_nome].filter(Boolean).join(" · ");
+        info.replaceChildren("Será salvo como ", h("strong", {}, r.cod_produto), peca ? ` · ${peca}` : "",
+          h("br"), existe ? (r.piloto_definido ? "Já existe, abre para completar" : "Recebida da AMC, falta dizer se tem piloto") : "Referência nova");
+        grupoPiloto.hidden = existe && r.piloto_definido;
         comecar.textContent = existe ? "Abrir referência" : "Começar";
         comecar.disabled = false;
       } catch (e) { info.className = "erro"; info.textContent = e.message; }
@@ -156,6 +158,8 @@ async function telaPasso() {
       icone.camera(), total ? "+ Adicionar outra" : "Tirar foto"));
   }
 
+  if (p.codigo === "quadro-moldes") corpo.push(campoPaineis());
+
   const ultimo = E.passo === ps.length - 1;
   const proximoTexto = !total && !p.minimo ? "Pular ›" : ultimo ? "Revisar ›" : "Próximo ›";
   corpo.push(h("div", { class: "grade2" },
@@ -164,6 +168,22 @@ async function telaPasso() {
     h("button", { class: "link", type: "button", style: "align-self:center", onclick: () => { descartarPrevia(); telaRevisao(); } }, "Ver todas"));
 
   trocar(cab, h("div", { class: "corpo" }, corpo));
+}
+
+// Painéis do molde (Sprint 2): opcional no celular; a dificuldade é calculada no servidor.
+function campoPaineis() {
+  const atual = E.ref.classificacao && E.ref.classificacao.paineis;
+  const msg = h("span", { class: "pequeno suave", style: "font-weight:400" },
+    E.ref.classificacao && E.ref.classificacao.dificuldade_nome ? `Dificuldade: ${E.ref.classificacao.dificuldade_nome}` : "Opcional");
+  const entrada = h("input", { type: "number", inputmode: "numeric", min: "1", max: "999", value: atual ?? "", placeholder: "ex. 6" });
+  entrada.addEventListener("change", async () => {
+    const v = entrada.value.trim();
+    try {
+      E.ref = await api(`/api/referencias/${E.ref.cod_produto}/paineis`, { method: "PUT", json: { paineis: v ? Number(v) : null } });
+      msg.textContent = E.ref.classificacao.dificuldade_nome ? `Salvo · Dificuldade: ${E.ref.classificacao.dificuldade_nome}` : "Salvo";
+    } catch (e) { msg.textContent = e.message; }
+  });
+  return h("label", { class: "campo cartao" }, "Quantos painéis tem o molde?", entrada, msg);
 }
 
 function descartarPrevia() { if (E.previa) URL.revokeObjectURL(E.previa.url); E.previa = null; }

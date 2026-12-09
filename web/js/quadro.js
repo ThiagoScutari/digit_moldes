@@ -1,0 +1,116 @@
+// Quadro: uma coluna por etapa. Administrador arrasta o cartão (ou usa "Mover para…" no celular);
+// quem só tem quadro_ver vê sem mexer. Recebido AMC entra colando a lista de códigos.
+import { api, h, toast } from "./comum.js";
+import * as nav from "./nav.js";
+import { mover } from "./etapas-ui.js";
+
+const main = document.getElementById("conteudo");
+let me, catalogo, colunas = [], podeMover = false, arrastado = null;
+const filtro = { q: "", marca: "", tipo: "", dif: "" };
+const area = h("div", { class: "colunas" });
+const resumo = h("span", { class: "pequeno suave" });
+
+async function iniciar() {
+  try { me = await nav.montar({ area: "quadro_ver", atual: "quadro" }); } catch (_) { return; }
+  podeMover = me.areas.includes("quadro_mover");
+  catalogo = await api("/api/catalogo");
+  const sel = (rot, lista, chave) => h("select", { "aria-label": rot, onchange: (e) => { filtro[chave] = e.target.value; desenhar(); } },
+    h("option", { value: "" }, rot), ...lista.map(([v, t]) => h("option", { value: v }, t)));
+  const busca = h("input", { type: "search", placeholder: "Buscar codProduto", "aria-label": "Buscar codProduto",
+    oninput: (e) => { filtro.q = e.target.value.trim(); desenhar(); } });
+  const receber = h("section", { class: "cartao receber", hidden: true });
+  main.append(
+    h("div", { class: "linha-tit" }, h("h1", { style: "font-size:28px" }, "Quadro"), resumo),
+    h("div", { class: "filtros" }, busca,
+      sel("Todas as marcas", catalogo.marcas.map((m) => [m.codigo, m.nome]), "marca"),
+      sel("Todos os tipos", catalogo.tipos.map((t) => [t.codigo, t.nome]), "tipo"),
+      sel("Toda dificuldade", [["basico", "Básico"], ["medio", "Médio"], ["complexo", "Complexo"], ["sem", "Sem classificação"]], "dif"),
+      podeMover ? h("button", { class: "btn btn-contorno btn-sm", style: "height:44px", type: "button",
+        onclick: () => { receber.hidden = !receber.hidden; if (!receber.hidden) receber.querySelector("textarea").focus(); } }, "Receber referências") : null),
+    podeMover ? montarReceber(receber) : receber,
+    podeMover ? h("p", { class: "pequeno suave", style: "margin:0" }, "Arraste o cartão para outra coluna. No celular, use “Mover para…” no cartão.") : null,
+    area);
+  await carregar();
+}
+
+function montarReceber(caixa) {
+  const txt = h("textarea", { rows: 5, placeholder: "Cole os códigos recebidos da AMC, um por linha ou separados por vírgula" });
+  const saida = h("p", { class: "pequeno", style: "margin:0" });
+  const btn = h("button", { class: "btn btn-pri btn-sm", type: "button", onclick: async () => {
+    btn.disabled = true;
+    try {
+      const r = await api("/api/recebimentos", { method: "POST", json: { codigos: txt.value } });
+      saida.replaceChildren(`${r.novas.length} nova(s), ${r.existentes.length} já existia(m).`,
+        r.invalidos.length ? h("span", { class: "erro" }, ` Inválidos: ${r.invalidos.join(", ")}`) : "");
+      if (!r.invalidos.length) txt.value = "";
+      await carregar();
+    } catch (e) { toast(e.message); }
+    btn.disabled = false;
+  } }, "Registrar Recebido AMC");
+  caixa.append(h("label", { class: "campo" }, "Recebido AMC (data e hora de agora)", txt),
+    h("div", { style: "display:flex;gap:12px;align-items:center;flex-wrap:wrap" }, btn, saida));
+  return caixa;
+}
+
+async function carregar() {
+  colunas = await api("/api/quadro");
+  desenhar();
+}
+
+function passa(c) {
+  return (!filtro.q || c.cod_produto.includes(filtro.q)) && (!filtro.marca || c.marca === filtro.marca)
+    && (!filtro.tipo || c.tipo === filtro.tipo) && (!filtro.dif || (c.dificuldade || "sem") === filtro.dif);
+}
+
+function desenhar() {
+  let total = 0;
+  area.replaceChildren(...colunas.map((col) => {
+    const cartoes = col.cartoes.filter(passa);
+    total += cartoes.length;
+    const el = h("section", { class: "coluna", "aria-label": col.nome, "data-etapa": col.codigo },
+      h("div", { class: "coluna-tit" }, h("span", {}, `${col.ordem} · ${col.nome}`), h("span", { class: "qtd" }, cartoes.length)),
+      col.codigo === "faturado" ? h("div", { class: "coluna-sub" }, "Últimos 30 dias") : null,
+      ...cartoes.map((c) => cartao(c, col)));
+    if (podeMover) {
+      el.addEventListener("dragover", (e) => { if (arrastado) { e.preventDefault(); el.classList.add("alvo"); } });
+      el.addEventListener("dragleave", (e) => { if (!el.contains(e.relatedTarget)) el.classList.remove("alvo"); });
+      el.addEventListener("drop", async (e) => {
+        e.preventDefault(); el.classList.remove("alvo");
+        const a = arrastado; arrastado = null;
+        if (!a || a.etapa === col.codigo) return;
+        await moverPara(a.cartao, col);
+      });
+    }
+    return el;
+  }));
+  resumo.textContent = `${total} referência(s) no quadro`;
+}
+
+async function moverPara(c, col) {
+  const r = await mover(c.cod_produto, col, catalogo, { pessoa_id: c.pessoa_id });
+  if (r) await carregar();
+}
+
+function cartao(c, col) {
+  const alto = c.dias !== null && c.dias >= 7 && c.status === "em_andamento";
+  const el = h("article", { class: `cartao-ref${c.status === "concluida" ? " feito" : ""}`, draggable: podeMover ? "true" : null },
+    h("div", { class: "linha" }, h("a", { class: "cod", href: `/pc/ref.html?cod=${c.cod_produto}` }, c.cod_produto),
+      c.dificuldade_nome ? h("span", { class: `etiqueta dif-${c.dificuldade}`, style: "font-size:11px;padding:2px 8px" }, c.dificuldade_nome) : null),
+    h("span", {}, [c.tipo_nome, c.marca_nome].filter(Boolean).join(" · ")),
+    h("div", { class: "linha" },
+      h("span", {}, c.status === "concluida" ? (col.responsavel === "registro" ? "Registrado" : "Concluída") : (c.pessoa || "Sem responsável")),
+      h("span", { class: alto ? "dias-alto" : "" }, c.dias === null ? "" : c.dias === 0 ? "hoje" : `${c.dias} d`)),
+    c.nf ? h("span", {}, `NF ${c.nf}`) : null,
+    podeMover ? h("select", { "aria-label": `Mover ${c.cod_produto} para`, onchange: async (e) => {
+      const destino = colunas.find((x) => x.codigo === e.target.value);
+      e.target.value = "";
+      if (destino) await moverPara(c, destino);
+    } }, h("option", { value: "" }, "Mover para…"), ...colunas.filter((x) => x.codigo !== col.codigo).map((x) => h("option", { value: x.codigo }, x.nome))) : null);
+  if (podeMover) {
+    el.addEventListener("dragstart", (e) => { arrastado = { cartao: c, etapa: col.codigo }; el.classList.add("arrastando"); e.dataTransfer.setData("text/plain", c.cod_produto); });
+    el.addEventListener("dragend", () => { el.classList.remove("arrastando"); });
+  }
+  return el;
+}
+
+iniciar();

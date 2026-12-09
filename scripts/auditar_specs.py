@@ -121,6 +121,53 @@ checar("modelo.md lista os mesmos perfis", bool(perfis_modelo) and
        [x.strip() for x in perfis_modelo.group(1).split(",")] == list(codigo))
 
 # ---------------------------------------------------------------------------
+print("\n=== 7. Etapas: tabela da spec x app/modules/etapas/service.py ===")
+etapas_py = ler("app/modules/etapas/service.py")
+etapas_spec = [(int(o), c, n.strip(), r.strip(), p == "sim") for o, c, n, r, p in
+               re.findall(r"^\| (\d) \| `([a-z]+)` \| ([^|]+?) \| ([^|]+?) \| (sim|não) \|$", spec, re.M)]
+etapas_cod = [(int(o), c, n, r, p == "True") for o, c, n, r, p in
+              re.findall(r'Etapa\((\d+), "([a-z]+)", "([^"]+)", "([^"]+)", (True|False)\)', etapas_py)]
+checar("spec lista etapas", len(etapas_spec) > 0)
+checar("etapas iguais (ordem, código, nome, responsável, pode pular)", etapas_spec == etapas_cod,
+       f"spec={etapas_spec} codigo={etapas_cod}")
+checar(f"contrato diz {len(etapas_spec)} etapas e a ordem",
+       f"São {len(etapas_spec)} etapas, na ordem: " + ", ".join(e[1] for e in etapas_spec) + "."
+       in re.sub(r"\s+", " ", contrato))
+puloveis = [e[1] for e in etapas_spec if e[4]]
+checar(f"contrato diz as {len(puloveis)} que podem pular",
+       f"Podem pular: {', '.join(puloveis)} ({len(puloveis)})." in contrato)
+
+# ---------------------------------------------------------------------------
+print("\n=== 8. Tipos e marcas: tabelas da spec x sementes em cadastros/service.py ===")
+cad_valores = {}
+for no in ast.parse(ler("app/modules/cadastros/service.py")).body:
+    if isinstance(no, ast.Assign) and isinstance(no.targets[0], ast.Name):
+        try:
+            cad_valores[no.targets[0].id] = ast.literal_eval(no.value)
+        except ValueError:
+            pass
+def tabela_codigo_nome(cabecalho):
+    bloco = re.search(rf"^\| Código \| {cabecalho} \|\n\|---\|---\|\n((?:\| \d+ \| [^|]+ \|\n)+)", spec, re.M)
+    return [tuple(x.strip() for x in l) for l in re.findall(r"^\| (\d+) \| ([^|]+) \|$", bloco.group(1), re.M)] if bloco else []
+tipos_spec, marcas_spec = tabela_codigo_nome("Tipo"), tabela_codigo_nome("Marca")
+checar("spec lista tipos e marcas", bool(tipos_spec) and bool(marcas_spec))
+checar("tipos iguais (código e nome)", tipos_spec == list(cad_valores.get("TIPOS_INICIAIS", ())),
+       f"spec={tipos_spec} codigo={cad_valores.get('TIPOS_INICIAIS')}")
+checar("marcas iguais (código e nome)", marcas_spec == list(cad_valores.get("MARCAS_INICIAIS", ())),
+       f"spec={marcas_spec} codigo={cad_valores.get('MARCAS_INICIAIS')}")
+checar(f"contrato diz {len(tipos_spec)} tipos e {len(marcas_spec)} marcas",
+       f"São {len(tipos_spec)} tipos e {len(marcas_spec)} marcas iniciais." in contrato)
+
+# ---------------------------------------------------------------------------
+print("\n=== 9. Relatórios: tabela da spec x app/modules/relatorios/service.py ===")
+rel_py = ler("app/modules/relatorios/service.py")
+rel_spec = re.findall(r"^\| `([a-z-]+)` \| ([^|`]+?) \| [^|]+ \|$", spec, re.M)
+rel_cod = re.findall(r'Relatorio\("([a-z-]+)", "([^"]+)"', rel_py)
+checar("spec lista relatórios", len(rel_spec) > 0)
+checar("relatórios iguais (ordem, código, nome)", rel_spec == rel_cod, f"spec={rel_spec} codigo={rel_cod}")
+checar(f"contrato diz {len(rel_spec)} relatórios", f"São {len(rel_spec)} relatórios." in contrato)
+
+# ---------------------------------------------------------------------------
 print("\n" + "=" * 60)
 if falhas:
     print(f"DIVERGENCIAS ({len(falhas)}): " + "; ".join(falhas))

@@ -6,9 +6,12 @@ const DESCRICAO = {
   digitalizar: "Fotografar uma referência nova ou continuar uma começada.",
   meu: "O que você digitalizou: hoje, na semana, no mês ou nas datas que escolher.",
   referencias: "Lista, detalhe e download em ZIP, individual ou em massa.",
+  quadro: "Em que etapa cada referência está, com quem e desde quando.",
+  relatorios: "Relatórios prontos por etapa, responsável e datas, em Excel ou PDF.",
+  cadastros: "Tipos de peça, marcas, responsáveis e limites da dificuldade.",
   usuarios: "Criar pessoas, trocar perfil, redefinir senha, desativar.",
 };
-const IC = { digitalizar: "camera", meu: "lista", referencias: "pasta", usuarios: "pessoas" };
+const IC = { digitalizar: "camera", meu: "lista", referencias: "pasta", quadro: "quadro", relatorios: "grafico", cadastros: "ajustes", usuarios: "pessoas" };
 
 async function iniciar() {
   const me = await nav.montar({ atual: "inicio" });
