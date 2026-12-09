@@ -1,6 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
+from app.modules.cadastros import service as cadastros
+from app.modules.classificacao import service as classificacao
+from app.modules.etapas import service as etapas
 from app.modules.fotos import service as fotos
 from app.modules.fotos.papeis import papeis_da_referencia
 from app.modules.usuarios.router import exige
@@ -19,6 +22,16 @@ class Observacao(BaseModel):
     observacao: str
 
 
+class Classificacao(BaseModel):
+    paineis: int | None = None
+    modelagem_complexa: bool = False
+    dificuldade: str | None = None  # vazio = automática
+
+
+class Paineis(BaseModel):
+    paineis: int | None = None
+
+
 def _con(request: Request):
     return request.app.state.con
 
@@ -30,38 +43,66 @@ def _cod(entrada: str) -> str:
         raise HTTPException(422, str(e))
 
 
-def detalhe(con, cod: str) -> dict:
+def _existe(con, cod: str):
     try:
-        r = service.obter(con, cod)
+        return service.obter(con, cod)
     except service.NaoEncontrada:
         raise HTTPException(404, f"referência {cod} não encontrada")
+
+
+def detalhe(con, cod: str) -> dict:
+    r = _existe(con, cod)
     lista = fotos.listar(con, cod)
+    tipos, marcas = cadastros.nomes(con)
+    usuarios = dict(con.execute("SELECT id, nome FROM usuario"))
     return {
-        "cod_produto": r["cod_produto"], "tem_piloto": bool(r["tem_piloto"]), "status": r["status"],
-        "observacao": r["observacao"] or "", "criado_em": r["criado_em"], "atualizado_em": r["atualizado_em"],
+        "cod_produto": r["cod_produto"], "tem_piloto": bool(r["tem_piloto"]), "piloto_definido": bool(r["piloto_definido"]),
+        "status": r["status"], "observacao": r["observacao"] or "", "criado_em": r["criado_em"],
+        "atualizado_em": r["atualizado_em"],
         "fotos": lista, "faltantes": fotos.faltantes(con, cod),
         "bytes": sum(f["tamanho_bytes"] for f in lista),
         "papeis": [p.codigo for p in papeis_da_referencia(bool(r["tem_piloto"]))],
+        **cadastros.descrever_codigo(cod, tipos, marcas),
+        "classificacao": classificacao.descrever(r, usuarios),
+        **etapas.descrever(con, cod),
     }
 
 
 @router.get("/referencias/normalizar")
 def normalizar(cod: str, request: Request, _=Depends(exige("digitalizar", "referencias"))):
+    con = _con(request)
     c = _cod(cod)
-    existe = _con(request).execute("SELECT 1 FROM referencia WHERE cod_produto=?", (c,)).fetchone()
-    return {"cod_produto": c, "existe": bool(existe)}
+    r = con.execute("SELECT piloto_definido FROM referencia WHERE cod_produto=?", (c,)).fetchone()
+    tipos, marcas = cadastros.nomes(con)
+    return {"cod_produto": c, "existe": bool(r), "piloto_definido": bool(r["piloto_definido"]) if r else False,
+            **cadastros.descrever_codigo(c, tipos, marcas)}
 
 
 @router.get("/referencias")
-def listar(request: Request, q: str = "", status: str = "", _=Depends(exige("referencias"))):
-    return service.listar(_con(request), q, status)
+def listar(request: Request, q: str = "", status: str = "", tipo: str = "", marca: str = "", dificuldade: str = "",
+           etapa: str = "", _=Depends(exige("referencias"))):
+    con = _con(request)
+    tipos, marcas = cadastros.nomes(con)
+    pos = etapas.posicoes(con)
+    out = []
+    for r in service.listar(con, q, status):
+        d = cadastros.descrever_codigo(r["cod_produto"], tipos, marcas)
+        e, est = pos.get(r["cod_produto"], (None, None))
+        if (tipo and d["tipo"] != tipo) or (marca and d["marca"] != marca) or (etapa and e != etapa):
+            continue
+        if dificuldade and (r["dificuldade"] or "sem") != dificuldade:
+            continue
+        r.update(d, etapa=e, etapa_nome=etapas.POR_CODIGO[e].nome if e else None, etapa_status=est,
+                 dificuldade_nome=classificacao.NOMES.get(r["dificuldade"]))
+        out.append(r)
+    return out
 
 
 @router.post("/referencias")
 def criar(dados: NovaReferencia, request: Request, u=Depends(exige("digitalizar"))):
     con = _con(request)
     try:
-        r, nova = service.criar_ou_obter(con, dados.cod_produto, dados.tem_piloto, u["id"])
+        r, nova = service.criar_ou_obter(con, dados.cod_produto, dados.tem_piloto, u)
     except service.CodigoInvalido as e:
         raise HTTPException(422, str(e))
     return {"nova": nova, **detalhe(con, r["cod_produto"])}
@@ -76,10 +117,8 @@ def ver(cod: str, request: Request, _=Depends(exige("digitalizar", "referencias"
 def concluir(cod: str, request: Request, u=Depends(exige("digitalizar"))):
     con = _con(request)
     c = _cod(cod)
-    try:
-        falta = service.concluir(con, c, u["id"])
-    except service.NaoEncontrada:
-        raise HTTPException(404, f"referência {c} não encontrada")
+    _existe(con, c)
+    falta = service.concluir(con, c, u)
     if falta:
         raise HTTPException(409, {"mensagem": "faltam fotos obrigatórias", "faltantes": falta})
     return detalhe(con, c)
@@ -89,10 +128,32 @@ def concluir(cod: str, request: Request, u=Depends(exige("digitalizar"))):
 def observar(cod: str, dados: Observacao, request: Request, _=Depends(exige("referencias"))):
     con = _con(request)
     c = _cod(cod)
+    _existe(con, c)
+    service.definir_observacao(con, c, dados.observacao.strip())
+    return detalhe(con, c)
+
+
+@router.put("/referencias/{cod}/classificacao")
+def classificar(cod: str, dados: Classificacao, request: Request, u=Depends(exige("referencias"))):
+    con = _con(request)
+    c = _cod(cod)
+    _existe(con, c)
     try:
-        service.definir_observacao(con, c, dados.observacao.strip())
-    except service.NaoEncontrada:
-        raise HTTPException(404, f"referência {c} não encontrada")
+        classificacao.classificar(con, c, dados.paineis, dados.modelagem_complexa, dados.dificuldade or None, u["id"])
+    except classificacao.Recusada as e:
+        raise HTTPException(422, str(e))
+    return detalhe(con, c)
+
+
+@router.put("/referencias/{cod}/paineis")
+def paineis(cod: str, dados: Paineis, request: Request, u=Depends(exige("digitalizar"))):
+    con = _con(request)
+    c = _cod(cod)
+    _existe(con, c)
+    try:
+        classificacao.definir_paineis(con, c, dados.paineis, u["id"])
+    except classificacao.Recusada as e:
+        raise HTTPException(422, str(e))
     return detalhe(con, c)
 
 

@@ -3,6 +3,7 @@
 > Fonte da verdade do produto. Código que diverge desta spec é defeito.
 > Plano aprovado em 09/12/2026; workflow e mockups aprovados pelo Thiago em 09/12/2026.
 > Sprint 3 (permissões por perfil, navegação, Meu trabalho, usuários) aprovada em 09/12/2026.
+> Sprint 2 (tipo e marca, dificuldade, etapas, quadro, relatórios, cadastros) aprovada em 09/12/2026.
 
 ## Objetivo
 
@@ -16,7 +17,42 @@ uma a uma, por referência ou em massa (ZIP).
 - É a chave primária da referência.
 - Entrada normalizada: tira espaços, tira o sufixo `-<dígito>` final, tira zeros
   à esquerda. Exemplo: `0022202902-0` → `22202902`.
-- Depois de normalizado, só dígitos, de 6 a 12 caracteres. Fora disso: erro 422.
+- Depois de normalizado, só dígitos, de 8 a 10 caracteres. Fora disso: erro 422.
+  O formato da ficha (`0022202902-0`) não é usado na digitação; ele só é aceito
+  porque a normalização o reduz ao mesmo código.
+- Lido da direita para a esquerda: os 5 últimos dígitos são a ordem do ERP
+  (ignorada), os 2 anteriores são a **marca** e o resto (1 a 3 dígitos) é o
+  **tipo de peça**. `362202589` → tipo `36`, marca `22`, ordem `02589`.
+- Código sem nome cadastrado aparece como "Tipo 54 (sem nome)". Referência
+  antiga com menos de 8 dígitos fica sem tipo e sem marca; nada é apagado.
+
+### Tipos de peça e marcas iniciais
+
+| Código | Tipo |
+|---|---|
+| 2 | Calça |
+| 4 | Bermuda |
+| 6 | Shorts |
+| 8 | Saia |
+| 30 | Camisa |
+| 32 | Jaqueta |
+| 34 | Camiseta |
+| 36 | Blusa |
+| 38 | Regata |
+| 42 | Body |
+| 44 | Vestido |
+| 48 | Casaco |
+| 50 | Colete |
+| 54 | Macacão |
+| 132 | Chemisier |
+| 344 | Vestido Longo |
+
+| Código | Marca |
+|---|---|
+| 22 | Open |
+| 24 | Isy |
+
+O administrador edita as duas listas no app (Cadastros).
 
 ## Papéis de foto (ordem do passo a passo)
 
@@ -70,6 +106,75 @@ Mínimo 1 = obrigatória. Referência **sem peça piloto** não tem os papéis 0
 13. **Trocar senha:** qualquer pessoa, com a senha atual. Senha nova com pelo
     menos 8 caracteres (vale também na criação e na redefinição).
 
+14. **Classificação de dificuldade:** Básico, Médio ou Complexo, a partir do
+    número de painéis do quadro de moldes e da marcação "Modelagem complexa"
+    (franzidos, drapeados, torções). Regra: modelagem complexa → Complexo; senão,
+    até 5 painéis Básico, até 7 Médio, mais de 7 Complexo (limites editáveis em
+    Cadastros). Sem painéis e sem marcação: sem classificação. Quem classifica
+    pode corrigir o resultado à mão; o app guarda quem e quando. Os painéis também
+    podem ser digitados no celular, no passo Quadro de moldes.
+15. **Etapas:** cada referência passa pelas etapas da tabela "Etapas", na ordem.
+    Toda mudança grava data e hora (servidor, UTC; exibidas em horário de
+    Brasília) e vai para o histórico com quem fez.
+16. **Recebimento:** o administrador cola a lista de codProdutos que chegaram da
+    AMC; cada um vira referência (se ainda não existe) com Recebido AMC concluído.
+    Quem fotografa digita o código e continua; o app pergunta da peça piloto se
+    ninguém respondeu ainda.
+17. **Quadro de etapas:** uma coluna por etapa; o cartão fica na coluna da última
+    etapa iniciada ou concluída. Administrador arrasta o cartão (no celular, botão
+    "Mover para…"); a janela pede o responsável e, no Faturado, a NF.
+18. **Relatórios** (tabela "Relatórios"), com filtro de período, marca e tipo, e
+    exportação em `.xlsx` e `.pdf`.
+19. **Cadastros (só administrador):** tipos de peça, marcas, pessoas (internas e
+    externas) e limites de painéis.
+
+## Etapas
+
+| Ordem | Código | Nome | Responsável | Pode pular |
+|---|---|---|---|---|
+| 1 | `recebido` | Recebido AMC | registro | não |
+| 2 | `digitalizacao` | Digitalização | interno | não |
+| 3 | `variante` | Variante | interno ou externo | sim |
+| 4 | `conferencia` | Conferência | interno ou externo | não |
+| 5 | `graduacao` | Graduação | interno ou externo | sim |
+| 6 | `entregue` | Entregue AMC | registro | não |
+| 7 | `faturado` | Faturado | registro | não |
+
+- Status de uma etapa: `pendente`, `em_andamento`, `concluida`, `nao_se_aplica`.
+- "registro" = só data e hora e quem registrou (sem responsável); Faturado aceita
+  o número da NF.
+- **Posição** da referência = a etapa de maior ordem que está em andamento ou
+  concluída. É a coluna do quadro e a "Etapa" da lista.
+- **Mover para uma etapa adiante:** conclui a etapa da posição (se em andamento),
+  marca como `nao_se_aplica` as puladas (só Variante e Graduação podem; outra no
+  meio: erro 409) e inicia a etapa de destino com o responsável escolhido (etapa
+  "registro" é concluída na hora). Responsável obrigatório nas etapas com
+  responsável; Digitalização só aceita interno.
+- **Mover para trás:** a etapa de destino volta a `em_andamento` (etapa
+  "registro" continua concluída) e as seguintes voltam a `pendente`.
+- **Digitalização automática:** criar ou retomar a referência no celular inicia
+  a Digitalização; concluir a referência conclui a Digitalização. O responsável é
+  a pessoa interna com o mesmo nome do usuário (sem acento, só o primeiro nome).
+- Recebido AMC e Digitalização podem ser registrados fora de ordem (a referência
+  pode ser fotografada antes do registro de chegada).
+
+## Relatórios
+
+| Código | Nome | O que mostra |
+|---|---|---|
+| `por-etapa` | Quantidade por etapa | Referências em cada etapa agora (em andamento e concluídas) |
+| `por-responsavel` | Quantidade por responsável | Por pessoa: etapas em andamento agora e concluídas no período |
+| `lista-etapa` | Referências por etapa | Referências numa etapa, com responsável e dias na etapa |
+| `lista-responsavel` | Referências por responsável | O que está em andamento com uma pessoa |
+| `faturadas` | Faturadas por data | Faturadas no período, com data, hora e NF |
+| `a-faturar` | A faturar | Entregues e ainda não faturadas, com dias desde a entrega |
+| `entregues` | Entregues por data | Entregues na AMC no período |
+| `recebidas` | Recebidas por data | Recebidas da AMC no período |
+| `tempo-etapa` | Tempo por etapa | Tempo médio (dias) de cada etapa por responsável, nas concluídas no período |
+
+O `.xlsx` tem os filtros e a data de geração no cabeçalho e uma linha por
+registro; o `.pdf` tem título, período, filtros e data e hora de geração.
+
 ## Perfis e permissões
 
 | Área | `digitalizacao` | `digitalizacao_relatorios` | `admin` |
@@ -81,14 +186,16 @@ Mínimo 1 = obrigatória. Referência **sem peça piloto** não tem os papéis 0
 | `quadro_mover` | não | não | sim |
 | `relatorios` | não | sim | sim |
 | `usuarios` | não | não | sim |
+| `cadastros` | não | não | sim |
 
 - `digitalizacao` (Laura): Início é a própria "Nova digitalização".
 - `digitalizacao_relatorios` (Fran) e `admin` (Thiago, Debora): Início com cartões.
 - `digitalizar`: criar referência, enviar e apagar foto, concluir; abrir uma
   referência pelo codProduto para continuar, ver as miniaturas dela.
 - `referencias`: lista, detalhe, observação, download de foto e ZIPs.
-- `quadro_ver`, `quadro_mover` e `relatorios` chegam com a Sprint 2; a permissão
-  já existe.
+- `referencias` também classifica a dificuldade.
+- `quadro_ver`: ver o quadro e as etapas; `quadro_mover`: mover, concluir e
+  registrar recebimento.
 - A permissão vale no servidor: rota fora do perfil responde 403.
 - **Quem fez:** a referência conta no Meu trabalho de quem a concluiu
   (`concluido_por`). Fotos contam para quem enviou. Se a referência volta a
@@ -119,5 +226,5 @@ original: aceitos só JPEG (`.jpg`) e PNG (`.png`), até 40 MB por foto.
 - Versões antigas de uma foto (refazer substitui; o original vai para `lixeira/`).
 - App nativo (Android/iOS). É web instalável (PWA).
 - Edição de imagem (girar, recortar).
-- Login de responsáveis externos; permissão por marca, tipo ou referência;
+- Login de responsáveis externos (são só nomes escolhidos como responsáveis); permissão por marca, tipo ou referência;
   recuperação de senha por e-mail (quem esquecer pede a um administrador).

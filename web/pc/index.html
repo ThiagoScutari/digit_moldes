@@ -15,6 +15,10 @@
   <div class="filtros">
     <input type="search" id="busca" placeholder="Buscar codProduto (ex. 2220)" aria-label="Buscar codProduto">
     <select id="status" aria-label="Status"><option value="">Todas</option><option value="completa">Completas</option><option value="em_andamento">Em andamento</option></select>
+    <select id="f-etapa" aria-label="Etapa"><option value="">Todas as etapas</option></select>
+    <select id="f-tipo" aria-label="Tipo"><option value="">Todos os tipos</option></select>
+    <select id="f-marca" aria-label="Marca"><option value="">Todas as marcas</option></select>
+    <select id="f-dif" aria-label="Dificuldade"><option value="">Toda dificuldade</option><option value="basico">Básico</option><option value="medio">Médio</option><option value="complexo">Complexo</option><option value="sem">Sem classificação</option></select>
     <select id="periodo" aria-label="Período"><option value="30">Últimos 30 dias</option><option value="1">Hoje</option><option value="">Tudo</option></select>
     <button class="btn btn-contorno btn-sm" style="height:44px" type="button" id="colar">Colar lista de códigos</button>
   </div>
@@ -28,7 +32,7 @@
   </div>
   <div class="tabela-caixa">
     <table>
-      <thead><tr><th><input type="checkbox" id="todas" aria-label="Selecionar todas"></th><th>codProduto</th><th>Status</th><th class="dir">Fotos</th><th class="dir">Tamanho</th><th>Piloto</th><th>Atualizado</th><th>Por</th><th class="dir">Baixar</th></tr></thead>
+      <thead><tr><th><input type="checkbox" id="todas" aria-label="Selecionar todas"></th><th>codProduto</th><th>Tipo · Marca</th><th>Etapa</th><th>Dificuldade</th><th>Fotos</th><th class="dir">Qtd.</th><th class="dir">Tamanho</th><th>Atualizado</th><th class="dir">Baixar</th></tr></thead>
       <tbody id="linhas"></tbody>
     </table>
   </div>

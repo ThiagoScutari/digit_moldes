@@ -1,4 +1,4 @@
-import { api, h, mb, dataCurta, etiquetaStatus, icone } from "./comum.js";
+import { api, h, mb, dataCurta, etiquetaStatus, etiquetaEtapa, icone } from "./comum.js";
 import * as nav from "./nav.js";
 
 const $ = (id) => document.getElementById(id);
@@ -7,11 +7,21 @@ const selecionadas = new Set();
 
 async function iniciar() {
   try { await nav.montar({ area: "referencias", atual: "referencias" }); } catch (_) { return; }
+  const [cat, etapas] = await Promise.all([api("/api/catalogo"), api("/api/etapas")]);
+  const opcoes = (sel, lista) => sel.append(...lista.map(([v, t]) => h("option", { value: v }, t)));
+  opcoes($("f-etapa"), etapas.map((e) => [e.codigo, e.nome]));
+  opcoes($("f-tipo"), cat.tipos.map((t) => [t.codigo, `${t.codigo} · ${t.nome}`]));
+  opcoes($("f-marca"), cat.marcas.map((m) => [m.codigo, `${m.codigo} · ${m.nome}`]));
+  const q = new URLSearchParams(location.search);  // atalhos vindos do Quadro e do Início
+  for (const [k, id] of [["etapa", "f-etapa"], ["tipo", "f-tipo"], ["marca", "f-marca"], ["dificuldade", "f-dif"]]) if (q.get(k)) $(id).value = q.get(k);
+  if ([...q.keys()].length) $("periodo").value = "";
   await carregar();
 }
 
 async function carregar() {
-  todas = await api(`/api/referencias?q=${encodeURIComponent($("busca").value)}&status=${$("status").value}`);
+  const p = new URLSearchParams({ q: $("busca").value, status: $("status").value, etapa: $("f-etapa").value,
+    tipo: $("f-tipo").value, marca: $("f-marca").value, dificuldade: $("f-dif").value });
+  todas = await api(`/api/referencias?${p}`);
   desenhar();
 }
 
@@ -30,12 +40,13 @@ function desenhar() {
     return h("tr", { class: marcado ? "sel" : "" },
       h("td", {}, h("input", { type: "checkbox", checked: marcado, "aria-label": `Selecionar ${r.cod_produto}`, onchange: (e) => alternar(r.cod_produto, e.target.checked) })),
       h("td", {}, h("a", { href: `/pc/ref.html?cod=${encodeURIComponent(r.cod_produto)}`, style: "font-weight:600;text-decoration:none" }, r.cod_produto)),
+      h("td", {}, [r.tipo_nome, r.marca_nome].filter(Boolean).join(" · ") || "—"),
+      h("td", {}, etiquetaEtapa(r.etapa_nome, r.etapa_status)),
+      h("td", { class: r.dificuldade_nome ? "" : "suave" }, r.dificuldade_nome || "—"),
       h("td", {}, etiquetaStatus(r.status)),
       h("td", { class: "dir" }, r.fotos),
       h("td", { class: "dir" }, r.fotos ? mb(r.bytes) : "—"),
-      h("td", {}, r.tem_piloto ? "Sim" : "Não"),
       h("td", { class: "suave" }, dataCurta(r.atualizado_em)),
-      h("td", { class: "suave" }, r.criado_por_login || ""),
       h("td", { class: "dir" }, r.fotos ? h("a", { href: `/api/referencias/${r.cod_produto}/zip`, style: "font-weight:600;text-decoration:none" }, "ZIP") : ""));
   }));
   $("todas").checked = visiveis.length > 0 && visiveis.every((r) => selecionadas.has(r.cod_produto));
@@ -58,7 +69,7 @@ function barraSelecao() {
 
 let t;
 $("busca").addEventListener("input", () => { clearTimeout(t); t = setTimeout(carregar, 250); });
-$("status").addEventListener("change", carregar);
+for (const id of ["status", "f-etapa", "f-tipo", "f-marca", "f-dif"]) $(id).addEventListener("change", carregar);
 $("periodo").addEventListener("change", desenhar);
 $("todas").addEventListener("change", (e) => { visiveis.forEach((r) => (e.target.checked ? selecionadas.add(r.cod_produto) : selecionadas.delete(r.cod_produto))); desenhar(); });
 $("limpar").addEventListener("click", () => { selecionadas.clear(); desenhar(); });
@@ -68,7 +79,7 @@ $("selecionar").addEventListener("click", async () => {
   r.encontrados.forEach((c) => selecionadas.add(c));
   $("ausentes").textContent = r.ausentes.length ? `Não encontrados: ${r.ausentes.join(", ")}` : "";
   // garante que as selecionadas apareçam mesmo fora do filtro atual
-  $("busca").value = ""; $("status").value = ""; $("periodo").value = "";
+  for (const id of ["busca", "status", "periodo", "f-etapa", "f-tipo", "f-marca", "f-dif"]) $(id).value = "";
   await carregar();
 });
 

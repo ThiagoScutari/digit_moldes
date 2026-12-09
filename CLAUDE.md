@@ -6,7 +6,7 @@ moldes, e baixar tudo em ZIP. Leia `docs/01_object/spec.md` antes de mexer.
 ## Estado real do repositório
 
 - Remoto: github.com/ThiagoScutari/digit_moldes. No ar em https://digitmolde.thiagoscutari.com.br (09/12/2026).
-- Testes: `pytest` (45 testes). Armazenamento nos testes é `MemoriaStorage`;
+- Testes: `pytest` (101 testes). Armazenamento nos testes é `MemoriaStorage`;
   **o MinIO real ainda não foi exercitado** (nenhum MinIO disponível no primeiro ciclo).
 - Telas conferidas de ponta a ponta com Chrome headless, não em celular real.
 
@@ -23,7 +23,8 @@ git config core.hooksPath .githooks      # uma vez por clone
 ```
 
 Entrada: `http://<host>:8011/` → `/inicio/` (login em `/entrar/`). Telas: `/m/` digitalizar,
-`/meu/` Meu trabalho, `/pc/` referências, `/usuarios/`, `/senha/`.
+`/meu/` Meu trabalho, `/pc/` referências, `/quadro/` etapas, `/relatorios/`, `/cadastros/`,
+`/usuarios/`, `/senha/`.
 A câmera só abre em HTTPS (ou localhost).
 
 ## Restrições não óbvias
@@ -44,6 +45,14 @@ A câmera só abre em HTTPS (ou localhost).
   Esconder um botão na tela não protege nada.
 - **Coluna nova entra em `COLUNAS_NOVAS` de `app/db.py`** (ADR-004). Nunca apague nem
   renomeie coluna.
+- **Etapas, tipos, marcas e relatórios moram no código e na spec** (`etapas/service.py`,
+  `cadastros/service.py`, `relatorios/service.py`); o auditor confere as tabelas e as
+  contagens do contrato. Tipo e marca não são gravados: saem do codProduto (ADR-005).
+- **A conexão SQLite é uma só, atrás de `ConexaoSegura`** (ADR-006): cada comando roda
+  numa trava e devolve as linhas já lidas. Não abra transação de vários comandos sem
+  rever isso.
+- **PDF usa fonte core (latin-1).** Texto vai por `_latin1()` em `relatorios/service.py`;
+  travessão e emoji viram `?`.
 - **Dados da API entram no DOM só por `textContent`** (helper `h()` em `web/js/comum.js`).
 
 ## Ciclo de trabalho (executar sem pedir permissão a cada passo)

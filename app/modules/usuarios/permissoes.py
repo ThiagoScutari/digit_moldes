@@ -3,12 +3,13 @@
 Mudar o que um perfil vê é editar PERMISSOES aqui e a tabela da spec no mesmo commit.
 """
 
-AREAS = ("digitalizar", "meu_trabalho", "referencias", "quadro_ver", "quadro_mover", "relatorios", "usuarios")
+AREAS = ("digitalizar", "meu_trabalho", "referencias", "quadro_ver", "quadro_mover", "relatorios", "usuarios", "cadastros")
 
 PERMISSOES = {
     "digitalizacao": ("digitalizar", "meu_trabalho"),
     "digitalizacao_relatorios": ("digitalizar", "meu_trabalho", "referencias", "quadro_ver", "relatorios"),
-    "admin": ("digitalizar", "meu_trabalho", "referencias", "quadro_ver", "quadro_mover", "relatorios", "usuarios"),
+    "admin": ("digitalizar", "meu_trabalho", "referencias", "quadro_ver", "quadro_mover", "relatorios", "usuarios",
+              "cadastros"),
 }
 
 NOMES = {

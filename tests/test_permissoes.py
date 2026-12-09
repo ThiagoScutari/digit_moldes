@@ -28,13 +28,13 @@ def _rotas_protegidas(app):
 
 def test_matriz_espelha_a_spec():
     assert set(PERMISSOES) == set(PERFIS_LOGIN)
-    assert len(AREAS) == 7
+    assert len(AREAS) == 8
     for perfil, lista in PERMISSOES.items():
         assert set(lista) <= set(AREAS), perfil
 
 
 def test_toda_rota_de_dados_declara_area(app):
-    livres = {"/api/login", "/api/logout", "/api/health", "/api/me", "/api/me/senha", "/api/papeis"}
+    livres = {"/api/login", "/api/logout", "/api/health", "/api/me", "/api/me/senha", "/api/papeis", "/api/catalogo"}
     for r in app.routes:
         if isinstance(r, APIRoute) and r.path.startswith("/api/") and r.path not in livres:
             assert _areas_da_rota(r), f"{r.path} sem área"
@@ -46,7 +46,8 @@ def test_cada_rota_respeita_a_matriz(app, cli, perfil):
     fid = enviar(cli, "22202902", "tag-frente").json()["id"]
     from .conftest import logar
     c = logar(app, *PERFIS_LOGIN[perfil])
-    valores = {"{cod}": "22202902", "{foto_id}": str(fid), "{usuario_id}": "1"}
+    valores = {"{cod}": "22202902", "{foto_id}": str(fid), "{usuario_id}": "1", "{etapa}": "variante",
+              "{codigo}": "por-etapa", "{pessoa_id}": "1", "{relatorio}": "por-etapa"}
     for metodo, caminho, exigidas in _rotas_protegidas(app):
         url = caminho
         for k, v in valores.items():
