@@ -111,8 +111,10 @@ Mínimo 1 = obrigatória. Referência **sem peça piloto** não tem os papéis 0
     (franzidos, drapeados, torções). Regra: modelagem complexa → Complexo; senão,
     até 5 painéis Básico, até 7 Médio, mais de 7 Complexo (limites editáveis em
     Cadastros). Sem painéis e sem marcação: sem classificação. Quem classifica
-    pode corrigir o resultado à mão; o app guarda quem e quando. Os painéis também
-    podem ser digitados no celular, no passo Quadro de moldes.
+    pode corrigir o resultado à mão; o app guarda quem e quando. A classificação
+    aparece numa coluna da lista de referências e no topo do detalhe; "Editar"
+    abre um modal com painéis, marcação e dificuldade. Os painéis também podem
+    ser digitados no celular, no passo Quadro de moldes.
 15. **Etapas:** cada referência passa pelas etapas da tabela "Etapas", na ordem.
     Toda mudança grava data e hora (servidor, UTC; exibidas em horário de
     Brasília) e vai para o histórico com quem fez.

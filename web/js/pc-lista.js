@@ -1,13 +1,15 @@
 import { api, h, mb, dataCurta, etiquetaStatus, etiquetaEtapa, icone } from "./comum.js";
 import * as nav from "./nav.js";
+import { editar, etiquetaDificuldade } from "./classificacao-ui.js";
 
 const $ = (id) => document.getElementById(id);
-let todas = [], visiveis = [];
+let todas = [], visiveis = [], catalogo;
 const selecionadas = new Set();
 
 async function iniciar() {
   try { await nav.montar({ area: "referencias", atual: "referencias" }); } catch (_) { return; }
   const [cat, etapas] = await Promise.all([api("/api/catalogo"), api("/api/etapas")]);
+  catalogo = cat;
   const opcoes = (sel, lista) => sel.append(...lista.map(([v, t]) => h("option", { value: v }, t)));
   opcoes($("f-etapa"), etapas.map((e) => [e.codigo, e.nome]));
   opcoes($("f-tipo"), cat.tipos.map((t) => [t.codigo, `${t.codigo} · ${t.nome}`]));
@@ -42,7 +44,11 @@ function desenhar() {
       h("td", {}, h("a", { href: `/pc/ref.html?cod=${encodeURIComponent(r.cod_produto)}`, style: "font-weight:600;text-decoration:none" }, r.cod_produto)),
       h("td", {}, [r.tipo_nome, r.marca_nome].filter(Boolean).join(" · ") || "—"),
       h("td", {}, etiquetaEtapa(r.etapa_nome, r.etapa_status)),
-      h("td", { class: r.dificuldade_nome ? "" : "suave" }, r.dificuldade_nome || "—"),
+      h("td", {}, h("button", { type: "button", class: "classif", "aria-label": `Editar classificação de ${r.cod_produto}`, onclick: () => classificar(r) },
+        etiquetaDificuldade(r.dificuldade, r.dificuldade_nome, r.dificuldade_manual),
+        r.paineis ? h("span", { class: "pequeno suave" }, `${r.paineis} painéis`) : null,
+        r.modelagem_complexa ? h("span", { class: "pequeno suave", title: "Franzidos, drapeados ou torções" }, "franzidos") : null,
+        h("span", { class: "pequeno classif-editar" }, "Editar"))),
       h("td", {}, etiquetaStatus(r.status)),
       h("td", { class: "dir" }, r.fotos),
       h("td", { class: "dir" }, r.fotos ? mb(r.bytes) : "—"),
@@ -51,6 +57,12 @@ function desenhar() {
   }));
   $("todas").checked = visiveis.length > 0 && visiveis.every((r) => selecionadas.has(r.cod_produto));
   barraSelecao();
+}
+
+async function classificar(r) {
+  const novo = await editar(r.cod_produto, { paineis: r.paineis, modelagem_complexa: r.modelagem_complexa, dificuldade: r.dificuldade,
+    manual: !!r.dificuldade_manual }, catalogo.limites);
+  if (novo) await carregar();
 }
 
 function alternar(cod, sim) { sim ? selecionadas.add(cod) : selecionadas.delete(cod); desenhar(); }
