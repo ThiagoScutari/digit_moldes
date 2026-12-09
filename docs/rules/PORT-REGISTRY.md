@@ -242,9 +242,9 @@ e baixar em massa (ZIP). FastAPI + SQLite (arquivo, sem porta) + MinIO próprio.
 
 | Servico | Porta | Status |
 |---|---|---|
-| App FastAPI | **8011** | Reservada (09/12/2026) |
-| MinIO API | **9008** | Reservada (09/12/2026) |
-| MinIO console | **9009** | Reservada (09/12/2026) |
+| App FastAPI | **8011** | Em uso (09/12/2026, VPS) |
+| MinIO API | **9008** | Em uso (09/12/2026, VPS) |
+| MinIO console | **9009** | Em uso (09/12/2026, VPS) |
 
 ```yaml
 # docker-compose.yml — digit_moldes (prefixo de conteiner moldes-)
