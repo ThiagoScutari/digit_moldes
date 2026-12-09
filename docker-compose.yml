@@ -32,7 +32,7 @@ services:
     # labels:
     #   - "traefik.enable=true"
     #   - "traefik.docker.network=NOME_DA_REDE_DO_TRAEFIK"
-    #   - "traefik.http.routers.moldes.rule=Host(`DOMINIO`)"
+    #   - "traefik.http.routers.moldes.rule=Host(`digitmolde.thiagoscutari.com.br`)"
     #   - "traefik.http.routers.moldes.entrypoints=websecure"
     #   - "traefik.http.routers.moldes.tls.certresolver=le"
     #   - "traefik.http.services.moldes.loadbalancer.server.port=8000"
