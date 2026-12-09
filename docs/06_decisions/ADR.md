@@ -33,6 +33,7 @@ Fila offline depende de IndexedDB do navegador.
 
 **Medição.** 25 referências de exemplo em `docs/contexto.md`: todas só dígitos,
 de 8 a 10 caracteres. Por isso o limite aceito é 6 a 12, com folga.
+(Emendado no ADR-005: passou a 8 a 10, porque tipo e marca saem das posições.)
 
 **Alternativas descartadas.** Guardar como digitado: duplicaria a mesma peça.
 
@@ -72,3 +73,24 @@ SQLite sem ORM com poucas colunas novas.
 **Consequências.** Mudar o que um perfil vê é editar a matriz (spec e
 `permissoes.py`, conferidos pelo auditor). Renomear ou apagar coluna exige um
 ADR novo.
+
+## ADR-005
+### Tipo e marca calculados do codProduto; etapas com posição
+
+**Status:** Aceito em 09/12/2026 (Sprint 2).
+
+**Decisão.** Tipo e marca não são gravados na referência: saem do codProduto na
+leitura (o resto à esquerda dos 7 últimos dígitos e os 2 antes dos 5 últimos), e
+os nomes vêm das tabelas `tipo_peca` e `marca`. O codProduto aceito passa a ter
+8 a 10 dígitos. Cada etapa iniciada vira uma linha em `etapa_referencia`; sem
+linha, a etapa está pendente. A posição da referência no quadro é a etapa de
+maior ordem iniciada ou concluída. Exportação com `openpyxl` (.xlsx) e `fpdf2`
+(.pdf), ambas em Python puro.
+
+**Alternativas descartadas.** Gravar tipo e marca: duplicaria o que o código já
+diz e poderia divergir. Uma coluna "etapa atual" na referência: perde as datas de
+cada etapa, que os relatórios precisam. WeasyPrint para PDF: exige bibliotecas do
+sistema na imagem.
+
+**Consequências.** Corrigir o nome de um tipo corrige todas as referências na
+hora. Código fora de 8 a 10 dígitos não entra mais; os antigos ficam sem tipo.

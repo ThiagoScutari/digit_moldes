@@ -19,8 +19,8 @@ def normalizar(entrada: str) -> str:
     s = (entrada or "").strip().replace(" ", "")
     s = re.sub(r"-\d$", "", s)
     s = s.lstrip("0")
-    if not re.fullmatch(r"\d{6,12}", s):
-        raise CodigoInvalido(f"codProduto inválido: {entrada!r} (esperado de 6 a 12 dígitos)")
+    if not re.fullmatch(r"\d{8,10}", s):
+        raise CodigoInvalido(f"codProduto inválido: {entrada!r} (o codProduto tem de 8 a 10 dígitos)")
     return s
 
 
@@ -31,19 +31,36 @@ def obter(con, cod: str):
     return r
 
 
-def criar_ou_obter(con, entrada: str, tem_piloto: bool, usuario_id: int):
+def criar_ou_obter(con, entrada: str, tem_piloto: bool, usuario):
+    """Pelo celular. Também inicia a Digitalização (spec) e responde a peça piloto de uma recebida."""
+    from app.modules.etapas import service as etapas
     cod = normalizar(entrada)
     r = con.execute("SELECT * FROM referencia WHERE cod_produto=?", (cod,)).fetchone()
-    if r:
-        return r, False
+    nova = r is None
+    if nova:
+        t = agora()
+        con.execute(
+            "INSERT INTO referencia (cod_produto, tem_piloto, status, criado_por, criado_em, atualizado_em) "
+            "VALUES (?,?,?,?,?,?)", (cod, 1 if tem_piloto else 0, "em_andamento", usuario["id"], t, t))
+    elif not r["piloto_definido"]:
+        con.execute("UPDATE referencia SET tem_piloto=?, piloto_definido=1 WHERE cod_produto=?",
+                    (1 if tem_piloto else 0, cod))
+    etapas.iniciar_digitalizacao(con, cod, usuario)
+    return obter(con, cod), nova
+
+
+def criar_recebida(con, cod: str, usuario_id: int) -> bool:
+    """Recebimento da AMC: a referência nasce sem fotos e com a peça piloto a responder. True se criou."""
+    if con.execute("SELECT 1 FROM referencia WHERE cod_produto=?", (cod,)).fetchone():
+        return False
     t = agora()
     con.execute(
-        "INSERT INTO referencia (cod_produto, tem_piloto, status, criado_por, criado_em, atualizado_em) "
-        "VALUES (?,?,?,?,?,?)", (cod, 1 if tem_piloto else 0, "em_andamento", usuario_id, t, t))
-    return obter(con, cod), True
+        "INSERT INTO referencia (cod_produto, tem_piloto, status, criado_por, criado_em, atualizado_em, piloto_definido) "
+        "VALUES (?,1,'em_andamento',?,?,?,0)", (cod, usuario_id, t, t))
+    return True
 
 
-def listar(con, busca: str = "", status: str = "", limite: int = 200):
+def listar(con, busca: str = "", status: str = "", limite: int = 2000):
     sql = ("SELECT r.*, u.login AS criado_por_login, COUNT(f.id) AS fotos, "
            "COALESCE(SUM(f.tamanho_bytes),0) AS bytes FROM referencia r "
            "LEFT JOIN foto f ON f.cod_produto = r.cod_produto "
@@ -70,19 +87,24 @@ def recalcular_status(con, cod: str) -> None:
     from app.modules.fotos import service as fotos
     r = obter(con, cod)
     if r["status"] == "completa" and fotos.faltantes(con, cod):
+        from app.modules.etapas import service as etapas
         con.execute("UPDATE referencia SET status='em_andamento', concluido_por=NULL, concluido_em=NULL "
                     "WHERE cod_produto=?", (cod,))
+        etapas.reabrir_digitalizacao(con, cod, None)
 
 
-def concluir(con, cod: str, usuario_id: int | None = None) -> list[str]:
-    """Devolve a lista do que falta; vazia = concluiu. Quem conclui fica com a referência no Meu trabalho."""
+def concluir(con, cod: str, usuario) -> list[str]:
+    """Devolve a lista do que falta; vazia = concluiu. Quem conclui fica com a referência no Meu trabalho
+    e a Digitalização é concluída (spec)."""
+    from app.modules.etapas import service as etapas
     from app.modules.fotos import service as fotos
     obter(con, cod)
     falta = fotos.faltantes(con, cod)
     if not falta:
         t = agora()
         con.execute("UPDATE referencia SET status='completa', atualizado_em=?, concluido_por=?, concluido_em=? "
-                    "WHERE cod_produto=?", (t, usuario_id, t, cod))
+                    "WHERE cod_produto=?", (t, usuario["id"], t, cod))
+        etapas.concluir_digitalizacao(con, cod, usuario)
     return falta
 
 
@@ -130,10 +152,11 @@ def trabalho_de(con, usuario_id: int, de: str = "", ate: str = "", situacao: str
             "AND concluido_em >= ? AND concluido_em < ?", (usuario_id, ini, fim)):
         itens.append({"cod_produto": r["cod_produto"], "situacao": "concluida", "quando": r["concluido_em"]})
     for r in con.execute(
-            "SELECT r.cod_produto, MAX(MAX(COALESCE(f.enviado_em, ''), CASE WHEN r.criado_por=? THEN r.criado_em ELSE '' END)) "
-            "AS quando FROM referencia r LEFT JOIN foto f ON f.cod_produto=r.cod_produto AND f.enviado_por=? "
-            "WHERE r.status='em_andamento' AND (r.criado_por=? OR f.id IS NOT NULL) GROUP BY r.cod_produto",
-            (usuario_id, usuario_id, usuario_id)):
+            "SELECT r.cod_produto, MAX(MAX(COALESCE(f.enviado_em, ''), COALESCE(e.inicio_em, ''))) AS quando "
+            "FROM referencia r LEFT JOIN foto f ON f.cod_produto=r.cod_produto AND f.enviado_por=? "
+            "LEFT JOIN etapa_referencia e ON e.cod_produto=r.cod_produto AND e.etapa='digitalizacao' AND e.registrado_por=? "
+            "WHERE r.status='em_andamento' AND (e.id IS NOT NULL OR f.id IS NOT NULL) GROUP BY r.cod_produto",
+            (usuario_id, usuario_id)):
         if ini <= r["quando"] < fim:
             itens.append({"cod_produto": r["cod_produto"], "situacao": "incompleta", "quando": r["quando"]})
 

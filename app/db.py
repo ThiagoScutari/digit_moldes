@@ -23,7 +23,14 @@ CREATE TABLE IF NOT EXISTS referencia (
     criado_em TEXT NOT NULL,
     atualizado_em TEXT NOT NULL,
     concluido_por INTEGER REFERENCES usuario(id),
-    concluido_em TEXT
+    concluido_em TEXT,
+    piloto_definido INTEGER NOT NULL DEFAULT 1,
+    paineis INTEGER,
+    modelagem_complexa INTEGER NOT NULL DEFAULT 0,
+    dificuldade TEXT,
+    dificuldade_manual INTEGER NOT NULL DEFAULT 0,
+    classificado_por INTEGER REFERENCES usuario(id),
+    classificado_em TEXT
 );
 CREATE TABLE IF NOT EXISTS foto (
     id INTEGER PRIMARY KEY,
@@ -41,6 +48,47 @@ CREATE TABLE IF NOT EXISTS foto (
     UNIQUE (cod_produto, papel, sequencia),
     UNIQUE (cod_produto, sha256)
 );
+CREATE TABLE IF NOT EXISTS tipo_peca (
+    codigo TEXT PRIMARY KEY,
+    nome TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS marca (
+    codigo TEXT PRIMARY KEY,
+    nome TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS pessoa (
+    id INTEGER PRIMARY KEY,
+    nome TEXT NOT NULL,
+    tipo TEXT NOT NULL,
+    ativo INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS config (
+    chave TEXT PRIMARY KEY,
+    valor TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS etapa_referencia (
+    id INTEGER PRIMARY KEY,
+    cod_produto TEXT NOT NULL REFERENCES referencia(cod_produto),
+    etapa TEXT NOT NULL,
+    status TEXT NOT NULL,
+    pessoa_id INTEGER REFERENCES pessoa(id),
+    nf TEXT,
+    inicio_em TEXT,
+    fim_em TEXT,
+    registrado_por INTEGER REFERENCES usuario(id),
+    UNIQUE (cod_produto, etapa)
+);
+CREATE TABLE IF NOT EXISTS etapa_historico (
+    id INTEGER PRIMARY KEY,
+    cod_produto TEXT NOT NULL,
+    etapa TEXT NOT NULL,
+    de_status TEXT NOT NULL,
+    para_status TEXT NOT NULL,
+    pessoa_id INTEGER,
+    nf TEXT,
+    usuario_id INTEGER REFERENCES usuario(id),
+    em TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS sessao (
     token TEXT PRIMARY KEY,
     usuario_id INTEGER NOT NULL REFERENCES usuario(id),
@@ -55,6 +103,13 @@ COLUNAS_NOVAS = (
     ("usuario", "ultimo_acesso", "TEXT"),
     ("referencia", "concluido_por", "INTEGER REFERENCES usuario(id)"),
     ("referencia", "concluido_em", "TEXT"),
+    ("referencia", "piloto_definido", "INTEGER NOT NULL DEFAULT 1"),
+    ("referencia", "paineis", "INTEGER"),
+    ("referencia", "modelagem_complexa", "INTEGER NOT NULL DEFAULT 0"),
+    ("referencia", "dificuldade", "TEXT"),
+    ("referencia", "dificuldade_manual", "INTEGER NOT NULL DEFAULT 0"),
+    ("referencia", "classificado_por", "INTEGER REFERENCES usuario(id)"),
+    ("referencia", "classificado_em", "TEXT"),
 )
 
 
@@ -68,6 +123,14 @@ def migrar(con: sqlite3.Connection) -> None:
     con.execute("UPDATE usuario SET perfil='digitalizacao' WHERE perfil IN ('fotografa','consulta')")
     con.execute("UPDATE referencia SET concluido_por=criado_por, concluido_em=atualizado_em "
                 "WHERE status='completa' AND concluido_em IS NULL")
+    # Sprint 2: cadastros iniciais (só em tabela vazia) e Digitalização das referências que já existiam.
+    from app.modules.cadastros.service import semear
+    semear(con)
+    con.execute(
+        "INSERT INTO etapa_referencia (cod_produto, etapa, status, inicio_em, fim_em, registrado_por) "
+        "SELECT cod_produto, 'digitalizacao', CASE status WHEN 'completa' THEN 'concluida' ELSE 'em_andamento' END, "
+        "criado_em, CASE status WHEN 'completa' THEN COALESCE(concluido_em, atualizado_em) END, criado_por "
+        "FROM referencia r WHERE NOT EXISTS (SELECT 1 FROM etapa_referencia e WHERE e.cod_produto = r.cod_produto)")
 
 
 def agora() -> str:

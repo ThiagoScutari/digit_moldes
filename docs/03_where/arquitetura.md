@@ -11,9 +11,14 @@ estáticas (`web/`). SQLite em arquivo, MinIO para os arquivos.
 | `referencias` | normalizar codProduto, criar, buscar, concluir, Meu trabalho |
 | `fotos` | papéis, upload, miniatura, apagar |
 | `downloads` | ZIP de uma referência e em massa, em streaming |
+| `cadastros` | tipos de peça, marcas, pessoas, limites; tipo e marca a partir do codProduto |
+| `classificacao` | painéis, modelagem complexa, dificuldade |
+| `etapas` | etapas, mover, histórico, recebimento, quadro |
+| `relatorios` | relatórios prontos e exportação `.xlsx` (openpyxl) e `.pdf` (fpdf2) |
 
 Telas (`web/`): `/entrar/` login · `/inicio/` Início · `/m/` digitalizar ·
-`/meu/` Meu trabalho · `/pc/` referências · `/usuarios/` · `/senha/`. A navegação
+`/meu/` Meu trabalho · `/pc/` referências · `/quadro/` · `/relatorios/` ·
+`/cadastros/` · `/usuarios/` · `/senha/`. A navegação
 (barra lateral ou do rodapé) é montada por `web/js/nav.js` a partir de `/api/me`.
 
 Os módulos conversam só pelas funções de `service.py` uns dos outros, nunca

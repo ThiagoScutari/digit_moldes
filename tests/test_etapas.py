@@ -1,0 +1,96 @@
+"""Contrato, seção Etapas."""
+from app.modules.etapas.service import ETAPAS
+
+from .conftest import enviar
+
+
+def _pessoa(cli, nome):
+    return next(p["id"] for p in cli.get("/api/catalogo").json()["pessoas"] if p["nome"] == nome)
+
+
+def _completa(c, cod):
+    c.post("/api/referencias", json={"cod_produto": cod, "tem_piloto": False})
+    for p in ("tag-frente", "ficha-tecnica", "quadro-moldes"):
+        enviar(c, cod, p)
+    assert c.post(f"/api/referencias/{cod}/concluir").status_code == 200
+
+
+def _status(cli, cod):
+    return {e["codigo"]: e["status"] for e in cli.get(f"/api/referencias/{cod}").json()["etapas"]}
+
+
+def test_ordem_e_puloveis():
+    assert [e.codigo for e in ETAPAS] == ["recebido", "digitalizacao", "variante", "conferencia",
+                                          "graduacao", "entregue", "faturado"]
+    assert [e.codigo for e in ETAPAS if e.pode_pular] == ["variante", "graduacao"]
+
+
+def test_digitalizacao_automatica(laura, cli):
+    laura.post("/api/referencias", json={"cod_produto": "22202902", "tem_piloto": False})
+    d = cli.get("/api/referencias/22202902").json()
+    dig = next(e for e in d["etapas"] if e["codigo"] == "digitalizacao")
+    assert d["posicao"] == "digitalizacao" and dig["status"] == "em_andamento" and dig["pessoa"] == "Laura"
+    for p in ("tag-frente", "ficha-tecnica", "quadro-moldes"):
+        enviar(laura, "22202902", p)
+    laura.post("/api/referencias/22202902/concluir")
+    assert _status(cli, "22202902")["digitalizacao"] == "concluida"
+    fid = cli.get("/api/referencias/22202902").json()["fotos"][0]["id"]
+    cli.delete(f"/api/fotos/{fid}")
+    assert _status(cli, "22202902")["digitalizacao"] == "em_andamento"
+
+
+def test_mover_adiante_pulando(cli):
+    _completa(cli, "22202902")
+    assert cli.post("/api/referencias/22202902/mover", json={"para": "graduacao", "pessoa_id": _pessoa(cli, "Mana")}).status_code == 409
+    assert cli.post("/api/referencias/22202902/mover", json={"para": "conferencia"}).status_code == 422
+    assert cli.post("/api/referencias/22202902/mover",
+                    json={"para": "conferencia", "pessoa_id": _pessoa(cli, "Fran")}).status_code == 200
+    st = _status(cli, "22202902")
+    assert st["variante"] == "nao_se_aplica" and st["conferencia"] == "em_andamento"
+
+
+def test_pessoa_externa_na_digitalizacao(cli):
+    _completa(cli, "22202902")
+    r = cli.post("/api/referencias/22202902/mover", json={"para": "variante", "pessoa_id": _pessoa(cli, "Mana")})
+    assert r.status_code == 200
+    r = cli.post("/api/referencias/22202902/mover", json={"para": "digitalizacao", "pessoa_id": _pessoa(cli, "João")})
+    assert r.status_code == 422
+
+
+def test_para_tras_reabre_e_limpa(cli):
+    _completa(cli, "22202902")
+    cli.post("/api/referencias/22202902/mover", json={"para": "variante", "pessoa_id": _pessoa(cli, "Mana")})
+    cli.post("/api/referencias/22202902/mover", json={"para": "conferencia", "pessoa_id": _pessoa(cli, "Fran")})
+    r = cli.post("/api/referencias/22202902/mover", json={"para": "variante"}).json()
+    assert r["posicao"] == "variante"
+    st = {e["codigo"]: e for e in r["etapas"]}
+    assert st["variante"]["status"] == "em_andamento" and st["variante"]["pessoa"] == "Mana"
+    assert st["conferencia"]["status"] == "pendente"
+    assert all(h["usuario"] == "Deborah" and h["em"] for h in r["historico"])
+
+
+def test_ate_faturado_com_nf_e_quadro(cli, fran):
+    _completa(cli, "22202902")
+    assert cli.post("/api/referencias/22202902/mover", json={"para": "entregue", "nf": "1"}).status_code == 422
+    for para, pessoa in (("conferencia", "Fran"), ("graduacao", "Alberto")):
+        cli.post("/api/referencias/22202902/mover", json={"para": para, "pessoa_id": _pessoa(cli, pessoa)})
+    assert cli.post("/api/referencias/22202902/etapas/graduacao/concluir").status_code == 200
+    assert cli.post("/api/referencias/22202902/mover", json={"para": "entregue"}).status_code == 200
+    r = cli.post("/api/referencias/22202902/mover", json={"para": "faturado", "nf": "NF 123"}).json()
+    fat = next(e for e in r["etapas"] if e["codigo"] == "faturado")
+    assert fat["status"] == "concluida" and fat["nf"] == "NF 123" and fat["fim_em"]
+    cols = {c["codigo"]: c for c in fran.get("/api/quadro").json()}
+    assert [c["cod_produto"] for c in cols["faturado"]["cartoes"]] == ["22202902"]
+    assert fran.post("/api/referencias/22202902/mover", json={"para": "entregue"}).status_code == 403
+
+
+def test_recebimento(cli, laura):
+    cli.post("/api/referencias", json={"cod_produto": "22202902", "tem_piloto": False})
+    r = cli.post("/api/recebimentos", json={"codigos": "362202589\n22202902, 0022202902-0; abc 3442400152"}).json()
+    assert r == {"novas": ["362202589", "3442400152"], "existentes": ["22202902"], "invalidos": ["abc"]}
+    assert _status(cli, "362202589")["recebido"] == "concluida"
+    n = laura.get("/api/referencias/normalizar?cod=362202589").json()
+    assert n["existe"] and not n["piloto_definido"]
+    laura.post("/api/referencias", json={"cod_produto": "362202589", "tem_piloto": True})
+    d = laura.get("/api/referencias/362202589").json()
+    assert d["tem_piloto"] and d["piloto_definido"] and d["posicao"] == "digitalizacao"
