@@ -84,3 +84,32 @@ O `.env` não está no tar e não é sobrescrito.
 
 - SQLite: volume `moldes-dados` (`/data/moldes.db`).
 - Fotos: volume `moldes-minio-dados`, bucket `moldes`.
+
+## Carga do acervo (uma vez; spec "Carga do acervo", ADR-007)
+
+Rodar do PowerShell do Thiago, com o `ssh.exe` do Windows. O app fica parado
+durante a carga (SQLite com um escritor, ADR-003).
+
+```bash
+VPS="C:\Windows\System32\OpenSSH\ssh.exe -p 22022 thiago@162.240.102.45"
+# 1. Código novo (etapa Conversão, papel a-classificar, script de carga)
+git archive --format=tar main | $VPS 'tar -x -C /workspace/digitmoldes'
+# 2. Backup do banco e das fotos, com o app parado
+$VPS 'cd /workspace/digitmoldes && sudo docker compose stop moldes-app && mkdir -p backup &&
+  sudo docker run --rm -v digitmoldes_moldes-dados:/d -v $PWD/backup:/b alpine tar czf /b/dados-antes-acervo.tgz -C /d . &&
+  sudo docker run --rm -v digitmoldes_moldes-minio-dados:/d -v $PWD/backup:/b alpine tar czf /b/minio-antes-acervo.tgz -C /d . &&
+  ls -la backup'
+# 3. Acervo: só a planilha e as imagens (sem .ads/.adsx/.mdl/.dxf)
+tar -c -C docs/acervo Modelagens_OPEN-ISY.xlsx $(cd docs/acervo && find moldes_e_imagens -iname '*.jp*g' -o -iname '*.png') |
+  $VPS 'mkdir -p /workspace/digitmoldes/acervo && tar -x -C /workspace/digitmoldes/acervo'
+# 4. Imagem nova, simulação e carga (app parado)
+$VPS 'cd /workspace/digitmoldes && sudo docker compose build moldes-app &&
+  C="sudo docker compose run --rm -v $PWD/acervo:/acervo:ro -v $PWD/scripts:/app/scripts:ro moldes-app python scripts/carregar_acervo.py --planilha /acervo/Modelagens_OPEN-ISY.xlsx --acervo /acervo/moldes_e_imagens --fotos" &&
+  $C --simular && $C'
+# 5. App de volta
+$VPS 'cd /workspace/digitmoldes && sudo docker compose up -d moldes-app && sleep 5 && curl -s 127.0.0.1:8011/api/health'
+```
+
+Volta atrás: parar o app, restaurar os dois `.tgz` de `backup/` nos volumes e subir de novo.
+Os nomes dos volumes (`digitmoldes_…`) seguem o nome da pasta; conferir com
+`sudo docker volume ls` antes do passo 2.
