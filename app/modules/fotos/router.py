@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from fastapi.responses import Response, StreamingResponse
 
 from app.modules.referencias import service as referencias
-from app.modules.usuarios.router import exige_envio, usuario_atual
+from app.modules.usuarios.router import exige, usuario_atual
 
 from . import service
 from .papeis import PAPEIS
@@ -24,7 +24,7 @@ def papeis(_=Depends(usuario_atual)):
 
 @router.post("/referencias/{cod}/fotos", status_code=201)
 async def enviar(cod: str, request: Request, papel: str = Form(...), arquivo: UploadFile = File(...),
-                 u=Depends(exige_envio)):
+                 u=Depends(exige("digitalizar"))):
     con, storage = _ctx(request)
     try:
         c = referencias.normalizar(cod)
@@ -41,7 +41,7 @@ async def enviar(cod: str, request: Request, papel: str = Form(...), arquivo: Up
 
 
 @router.delete("/fotos/{foto_id}")
-def apagar(foto_id: int, request: Request, _=Depends(exige_envio)):
+def apagar(foto_id: int, request: Request, _=Depends(exige("digitalizar"))):
     con, storage = _ctx(request)
     try:
         service.apagar(con, storage, foto_id)
@@ -58,7 +58,7 @@ def _foto(con, foto_id):
 
 
 @router.get("/fotos/{foto_id}/miniatura")
-def miniatura(foto_id: int, request: Request, _=Depends(usuario_atual)):
+def miniatura(foto_id: int, request: Request, _=Depends(exige("digitalizar", "referencias"))):
     con, storage = _ctx(request)
     f = _foto(con, foto_id)
     return Response(storage.ler(f["miniatura"]), media_type="image/jpeg",
@@ -66,7 +66,7 @@ def miniatura(foto_id: int, request: Request, _=Depends(usuario_atual)):
 
 
 @router.get("/fotos/{foto_id}/original")
-def original(foto_id: int, request: Request, _=Depends(usuario_atual)):
+def original(foto_id: int, request: Request, _=Depends(exige("referencias"))):
     con, storage = _ctx(request)
     f = _foto(con, foto_id)
     nome = service.descrever(con, foto_id)["nome"]

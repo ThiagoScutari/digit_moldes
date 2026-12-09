@@ -5,6 +5,7 @@ Roda no HOST, só com a biblioteca padrão (antes de a imagem existir):
     python scripts/auditar_specs.py
 Sai com 1 em qualquer divergência; o hook de pre-commit e o CI dependem disso.
 """
+import ast
 import re
 import sys
 from pathlib import Path
@@ -35,6 +36,7 @@ config_py = ler("app/config.py")
 compose = ler("docker-compose.yml")
 env_exemplo = ler(".env.example")
 registro = ler("docs/rules/PORT-REGISTRY.md")
+permissoes_py = ler("app/modules/usuarios/permissoes.py")
 
 # ---------------------------------------------------------------------------
 print("=== 1. Papéis de foto: tabela da spec x app/modules/fotos/papeis.py ===")
@@ -89,6 +91,34 @@ checar("config.py == arquitetura.md", no_config == na_arquitetura, f"{sorted(no_
 checar("config.py == environment do compose", no_config == no_compose, f"{sorted(no_config ^ no_compose)}")
 for var, padrao in re.findall(r'os\.environ\.get\("([A-Z_]+)"\) or "([^"]*)"', config_py):
     checar(f"padrão de {var} documentado ({padrao})", f"| `{var}` | `{padrao}` |" in arquitetura)
+
+# ---------------------------------------------------------------------------
+print("\n=== 6. Permissões: tabela da spec x app/modules/usuarios/permissoes.py ===")
+valores = {}
+for no in ast.parse(permissoes_py).body:
+    if isinstance(no, ast.Assign) and isinstance(no.targets[0], ast.Name):
+        try:
+            valores[no.targets[0].id] = ast.literal_eval(no.value)
+        except ValueError:
+            pass
+cab = re.search(r"^\| Área \| (.+) \|$", spec, re.M)
+perfis_spec = re.findall(r"`(\w+)`", cab.group(1)) if cab else []
+linhas = re.findall(r"^\| `(\w+)` \| ((?:(?:sim|não) \| )*(?:sim|não)) \|$", spec, re.M)
+areas_spec = [a for a, _ in linhas]
+matriz_spec = {p: tuple(a for a, cels in linhas if cels.split(" | ")[i] == "sim") for i, p in enumerate(perfis_spec)}
+codigo = valores.get("PERMISSOES", {})
+checar("spec tem a tabela de permissões", bool(perfis_spec) and bool(linhas))
+checar("áreas iguais e na mesma ordem", tuple(areas_spec) == tuple(valores.get("AREAS", ())),
+       f"spec={areas_spec} codigo={valores.get('AREAS')}")
+checar("perfis iguais e na mesma ordem", perfis_spec == list(codigo), f"spec={perfis_spec} codigo={list(codigo)}")
+for perfil in perfis_spec:
+    checar(f"{perfil}: mesmas áreas", set(matriz_spec.get(perfil, ())) == set(codigo.get(perfil, ())),
+           f"spec={matriz_spec.get(perfil)} codigo={codigo.get(perfil)}")
+checar(f"contrato diz {len(perfis_spec)} perfis e {len(areas_spec)} áreas",
+       f"São {len(perfis_spec)} perfis e {len(areas_spec)} áreas" in contrato)
+perfis_modelo = re.search(r"^\| perfil \| TEXT \| ([\w, ]+) \|$", modelo, re.M)
+checar("modelo.md lista os mesmos perfis", bool(perfis_modelo) and
+       [x.strip() for x in perfis_modelo.group(1).split(",")] == list(codigo))
 
 # ---------------------------------------------------------------------------
 print("\n" + "=" * 60)

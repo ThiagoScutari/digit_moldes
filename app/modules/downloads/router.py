@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 from app.modules.referencias import service as referencias
-from app.modules.usuarios.router import usuario_atual
+from app.modules.usuarios.router import exige
 
 from . import service
 
@@ -17,7 +17,7 @@ def _zip(gerador, nome: str) -> StreamingResponse:
 
 
 @router.get("/referencias/{cod}/zip")
-def zip_referencia(cod: str, request: Request, _=Depends(usuario_atual)):
+def zip_referencia(cod: str, request: Request, _=Depends(exige("referencias"))):
     con, storage = request.app.state.con, request.app.state.storage
     try:
         c = referencias.normalizar(cod)
@@ -30,13 +30,13 @@ def zip_referencia(cod: str, request: Request, _=Depends(usuario_atual)):
 
 
 @router.get("/downloads/conferir")
-def conferir(codigos: str, request: Request, _=Depends(usuario_atual)):
+def conferir(codigos: str, request: Request, _=Depends(exige("referencias"))):
     achados, ausentes = service.conferir_codigos(request.app.state.con, _separar(codigos))
     return {"encontrados": achados, "ausentes": ausentes}
 
 
 @router.get("/downloads/zip")
-def zip_em_massa(codigos: str, request: Request, _=Depends(usuario_atual)):
+def zip_em_massa(codigos: str, request: Request, _=Depends(exige("referencias"))):
     con, storage = request.app.state.con, request.app.state.storage
     achados, ausentes = service.conferir_codigos(con, _separar(codigos))
     if ausentes:

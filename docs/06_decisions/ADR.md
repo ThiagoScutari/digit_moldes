@@ -54,3 +54,21 @@ no MinIO e poucos MB no SQLite.
 
 **Consequências.** Um processo escritor; o app roda com 1 worker. Backup = copiar o
 `.db` e replicar o bucket.
+
+## ADR-004
+### Permissão por área, migração aditiva de colunas
+
+**Status:** Aceito em 09/12/2026 (Sprint 3). Emenda o "sem migrações" do ADR-003.
+
+**Decisão.** Cada perfil é um conjunto de áreas (`app/modules/usuarios/permissoes.py`),
+e cada rota declara a área que exige. As telas leem as mesmas áreas por `/api/me`,
+mas o bloqueio vale no servidor. Colunas novas entram por `ALTER TABLE ... ADD COLUMN`
+quando faltam, no boot; nunca se apaga ou renomeia coluna.
+
+**Alternativas descartadas.** Checar o nome do perfil em cada rota: espalha a regra
+e quebra a cada perfil novo. Ferramenta de migração (Alembic): pesada para um
+SQLite sem ORM com poucas colunas novas.
+
+**Consequências.** Mudar o que um perfil vê é editar a matriz (spec e
+`permissoes.py`, conferidos pelo auditor). Renomear ou apagar coluna exige um
+ADR novo.

@@ -10,7 +10,9 @@ CREATE TABLE IF NOT EXISTS usuario (
     nome TEXT NOT NULL,
     senha_hash TEXT NOT NULL,
     perfil TEXT NOT NULL,
-    criado_em TEXT NOT NULL
+    criado_em TEXT NOT NULL,
+    ativo INTEGER NOT NULL DEFAULT 1,
+    ultimo_acesso TEXT
 );
 CREATE TABLE IF NOT EXISTS referencia (
     cod_produto TEXT PRIMARY KEY,
@@ -19,7 +21,9 @@ CREATE TABLE IF NOT EXISTS referencia (
     observacao TEXT,
     criado_por INTEGER REFERENCES usuario(id),
     criado_em TEXT NOT NULL,
-    atualizado_em TEXT NOT NULL
+    atualizado_em TEXT NOT NULL,
+    concluido_por INTEGER REFERENCES usuario(id),
+    concluido_em TEXT
 );
 CREATE TABLE IF NOT EXISTS foto (
     id INTEGER PRIMARY KEY,
@@ -45,6 +49,27 @@ CREATE TABLE IF NOT EXISTS sessao (
 """
 
 
+# Colunas que entraram depois da primeira versão: banco antigo ganha a coluna no boot (ADR-004).
+COLUNAS_NOVAS = (
+    ("usuario", "ativo", "INTEGER NOT NULL DEFAULT 1"),
+    ("usuario", "ultimo_acesso", "TEXT"),
+    ("referencia", "concluido_por", "INTEGER REFERENCES usuario(id)"),
+    ("referencia", "concluido_em", "TEXT"),
+)
+
+
+def migrar(con: sqlite3.Connection) -> None:
+    """Só acrescenta; nunca apaga nem renomeia. Idempotente."""
+    for tabela, coluna, tipo in COLUNAS_NOVAS:
+        existentes = {r[1] for r in con.execute(f"PRAGMA table_info({tabela})")}
+        if coluna not in existentes:
+            con.execute(f"ALTER TABLE {tabela} ADD COLUMN {coluna} {tipo}")
+    # Sprint 3: perfis antigos viram o perfil mais restrito; o admin reclassifica pela tela.
+    con.execute("UPDATE usuario SET perfil='digitalizacao' WHERE perfil IN ('fotografa','consulta')")
+    con.execute("UPDATE referencia SET concluido_por=criado_por, concluido_em=atualizado_em "
+                "WHERE status='completa' AND concluido_em IS NULL")
+
+
 def agora() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -57,4 +82,5 @@ def conectar(caminho: str) -> sqlite3.Connection:
     con.execute("PRAGMA foreign_keys = ON")
     con.execute("PRAGMA journal_mode = WAL") if caminho != ":memory:" else None
     con.executescript(ESQUEMA)
+    migrar(con)
     return con

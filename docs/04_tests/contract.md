@@ -42,4 +42,28 @@ o código.
 ## Acesso
 
 - Sem login: 401 em toda rota `/api/` exceto `/api/login`, `/api/logout` e `/api/health`.
-- Perfil `consulta` enviando ou apagando foto: 403.
+- São 3 perfis e 7 áreas; a matriz da spec é a de `app/modules/usuarios/permissoes.py`.
+- Cada rota protegida por área responde 403 a todo perfil sem a área e não responde
+  403 a quem tem (teste percorre a matriz inteira).
+- `digitalizacao` cria referência, envia foto e abre a referência pelo código, mas
+  recebe 403 na lista, nos ZIPs e em usuários.
+- `/api/me` devolve as áreas do perfil e o Início (`/m/` para `digitalizacao`,
+  `/inicio/` para os outros).
+
+## Usuários
+
+- Usuário desativado: login 401 e sessões abertas passam a 401.
+- Redefinir a senha de alguém encerra as sessões dessa pessoa.
+- Administrador desativando a si mesmo ou tirando o próprio `admin`: 409.
+- Senha com menos de 8 caracteres (criar, redefinir, trocar): 422.
+- Trocar senha com a senha atual errada: 422.
+- Login repetido: 409. Perfil inexistente: 422.
+
+## Meu trabalho
+
+- Concluir grava `concluido_por` e `concluido_em`; a referência conta para quem concluiu.
+- Referência que volta a `em_andamento` deixa de contar como concluída.
+- Incompleta aparece para quem a criou ou enviou foto nela.
+- Fotos do resumo são só as enviadas pela pessoa no período.
+- Cada pessoa vê só o próprio trabalho.
+- O dia é o de Brasília: conclusão às 01:00 UTC conta no dia anterior.

@@ -13,8 +13,10 @@ SQLite em arquivo (`DB_PATH`, padrão `data/moldes.db`) para metadados; MinIO
 | login | TEXT UNIQUE | |
 | nome | TEXT | |
 | senha_hash | TEXT | pbkdf2_sha256, 200 000 iterações, com sal |
-| perfil | TEXT | fotografa, consulta, admin |
+| perfil | TEXT | digitalizacao, digitalizacao_relatorios, admin |
 | criado_em | TEXT | ISO 8601 UTC |
+| ativo | INTEGER | 1 ou 0; desativado não entra (não há exclusão) |
+| ultimo_acesso | TEXT | último login |
 
 ### referencia
 
@@ -27,6 +29,8 @@ SQLite em arquivo (`DB_PATH`, padrão `data/moldes.db`) para metadados; MinIO
 | criado_por | INTEGER | → usuario.id |
 | criado_em | TEXT | |
 | atualizado_em | TEXT | |
+| concluido_por | INTEGER | → usuario.id; quem concluiu (Meu trabalho) |
+| concluido_em | TEXT | vazio enquanto `em_andamento` |
 
 ### foto
 
@@ -54,6 +58,14 @@ SQLite em arquivo (`DB_PATH`, padrão `data/moldes.db`) para metadados; MinIO
 | token | TEXT PK | 32 bytes aleatórios, hex |
 | usuario_id | INTEGER | → usuario.id |
 | expira_em | TEXT | 30 dias |
+
+## Migração
+
+`app/db.py` cria as tabelas novas inteiras e, num banco que já existe, acrescenta
+as colunas que faltam (`ALTER TABLE ... ADD COLUMN`), sem apagar nada (ADR-004).
+Na primeira subida da Sprint 3: perfis `fotografa` e `consulta` viram
+`digitalizacao`; referência `completa` sem `concluido_em` recebe `criado_por` e
+`atualizado_em`.
 
 ## Chaves no MinIO
 

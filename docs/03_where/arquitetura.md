@@ -7,10 +7,14 @@ estáticas (`web/`). SQLite em arquivo, MinIO para os arquivos.
 
 | Módulo | Responsabilidade |
 |---|---|
-| `usuarios` | login, sessão por cookie, perfis |
-| `referencias` | normalizar codProduto, criar, buscar, concluir |
+| `usuarios` | login, sessão por cookie, perfis e permissões por área (`permissoes.py`), cadastro de usuários, trocar senha |
+| `referencias` | normalizar codProduto, criar, buscar, concluir, Meu trabalho |
 | `fotos` | papéis, upload, miniatura, apagar |
 | `downloads` | ZIP de uma referência e em massa, em streaming |
+
+Telas (`web/`): `/entrar/` login · `/inicio/` Início · `/m/` digitalizar ·
+`/meu/` Meu trabalho · `/pc/` referências · `/usuarios/` · `/senha/`. A navegação
+(barra lateral ou do rodapé) é montada por `web/js/nav.js` a partir de `/api/me`.
 
 Os módulos conversam só pelas funções de `service.py` uns dos outros, nunca
 pelas tabelas alheias.

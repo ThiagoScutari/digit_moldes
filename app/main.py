@@ -44,7 +44,7 @@ def criar_app(config: Config | None = None, storage=None) -> FastAPI:
 
     @app.get("/")
     def raiz():
-        return RedirectResponse("/m/")
+        return RedirectResponse("/inicio/")
 
     app.mount("/", StaticFiles(directory=WEB, html=True), name="web")
     return app
