@@ -7,3 +7,6 @@ __pycache__/
 
 # Pasta de exemplo: fotos com GPS e dados da marca; fica so local
 docs/22202902_exemplo-real/
+
+# Acervo real da AMC (planilha + moldes e fotos, ~1,7 GB): fica so local
+docs/acervo/
