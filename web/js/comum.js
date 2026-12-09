@@ -62,7 +62,23 @@ export const icone = {
   mais: () => svg('<path d="M4 7h16M4 12h16M4 17h16"/>'),
   chave: () => svg('<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/>'),
   sair: () => svg('<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>'),
+  quadro: () => svg('<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="10" rx="1"/><rect x="17" y="4" width="4" height="13" rx="1"/>'),
+  grafico: () => svg('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
+  ajustes: () => svg('<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'),
 };
+
+// Etapa atual da referência (Sprint 2). Concluída = aguardando a próxima.
+export function etiquetaEtapa(nome, status) {
+  if (!nome) return h("span", { class: "etiqueta et-opc" }, "Sem etapa");
+  return h("span", { class: `etiqueta ${status === "concluida" ? "et-ok" : "et-and"}`, title: status === "concluida" ? "Concluída, aguardando a próxima etapa" : "Em andamento" },
+    status === "concluida" ? `${nome} ✓` : nome);
+}
+
+export function dataHora(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return d.toLocaleDateString("pt-BR") + " " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+}
 
 // Data AAAA-MM-DD sem fuso (as contas de dia são do servidor, em horário de Brasília).
 export function somarDias(iso, n) {

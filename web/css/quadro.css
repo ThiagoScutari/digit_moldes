@@ -1,0 +1,19 @@
+/* Quadro (Sprint 2): kanban das 7 etapas */
+.quadro-pagina{padding:24px;display:flex;flex-direction:column;gap:14px;min-width:0}
+@media (max-width:899px){.quadro-pagina{padding:16px}}
+.colunas{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(200px,1fr);scroll-snap-type:x mandatory;gap:12px;overflow-x:auto;padding-bottom:8px;align-items:start}
+.coluna{background:#efede8;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;min-height:160px}
+.coluna.alvo{outline:2px dashed var(--azul);background:var(--azul-claro)}
+.coluna-tit{display:flex;justify-content:space-between;align-items:center;padding:2px 4px 4px;font-size:14px;font-weight:700}
+.coluna-tit .qtd{font-size:12px;font-weight:600;background:#fff;border-radius:999px;padding:2px 8px;color:var(--suave)}
+.coluna-sub{font-size:12px;color:var(--suave);padding:0 4px;margin-top:-6px}
+.cartao-ref{background:#fff;border:1px solid var(--linha);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:5px;font-size:13px}
+.cartao-ref[draggable=true]{cursor:grab}
+.cartao-ref.arrastando{opacity:.45}
+.cartao-ref.feito{border-left:4px solid var(--verde)}
+.cartao-ref .cod{font-size:15px;font-weight:700;color:var(--tinta);text-decoration:none}
+.cartao-ref .linha{display:flex;justify-content:space-between;align-items:center;gap:6px;color:var(--suave)}
+.cartao-ref .dias-alto{color:var(--vermelho);font-weight:600}
+.cartao-ref select{height:34px;font-size:13px;padding:0 6px;border-radius:8px}
+.receber{display:flex;flex-direction:column;gap:10px}
+@media (max-width:899px){.colunas{grid-auto-columns:82vw}.coluna{scroll-snap-align:start}}

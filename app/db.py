@@ -1,5 +1,6 @@
 """SQLite sem ORM. Esquema espelha docs/05_data/modelo.md (o auditor confere)."""
 import sqlite3
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -137,11 +138,53 @@ def agora() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def conectar(caminho: str) -> sqlite3.Connection:
+class _Resultado:
+    """Cursor já lido: as linhas vêm todas dentro da trava, então ninguém fica com um cursor aberto."""
+    def __init__(self, cur):
+        self._linhas = cur.fetchall()
+        self.rowcount, self.lastrowid, self.description = cur.rowcount, cur.lastrowid, cur.description
+
+    def __iter__(self):
+        return iter(self._linhas)
+
+    def fetchone(self):
+        return self._linhas[0] if self._linhas else None
+
+    def fetchall(self):
+        return list(self._linhas)
+
+
+class ConexaoSegura:
+    """Uma conexão SQLite compartilhada pelas threads do FastAPI (rotas síncronas rodam em threadpool).
+
+    Duas rotas usando a mesma conexão ao mesmo tempo dão `sqlite3.InterfaceError` (visto ao abrir o detalhe,
+    que pede várias miniaturas juntas). A trava serializa cada comando; o resultado sai já lido.
+    Funciona porque não há transação de vários comandos (autocommit, isolation_level=None)."""
+    def __init__(self, con: sqlite3.Connection):
+        self._con, self._trava = con, threading.RLock()
+
+    def execute(self, sql, parametros=()):
+        with self._trava:
+            return _Resultado(self._con.execute(sql, parametros))
+
+    def executemany(self, sql, sequencia):
+        with self._trava:
+            return _Resultado(self._con.executemany(sql, sequencia))
+
+    def executescript(self, script):
+        with self._trava:
+            return self._con.executescript(script)
+
+    def __getattr__(self, nome):
+        return getattr(self._con, nome)
+
+
+def conectar(caminho: str) -> ConexaoSegura:
     if caminho != ":memory:":
         Path(caminho).parent.mkdir(parents=True, exist_ok=True)
-    con = sqlite3.connect(caminho, check_same_thread=False, isolation_level=None)
-    con.row_factory = sqlite3.Row
+    bruta = sqlite3.connect(caminho, check_same_thread=False, isolation_level=None)
+    bruta.row_factory = sqlite3.Row
+    con = ConexaoSegura(bruta)
     con.execute("PRAGMA foreign_keys = ON")
     con.execute("PRAGMA journal_mode = WAL") if caminho != ":memory:" else None
     con.executescript(ESQUEMA)

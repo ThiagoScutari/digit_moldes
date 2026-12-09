@@ -94,3 +94,26 @@ sistema na imagem.
 
 **Consequências.** Corrigir o nome de um tipo corrige todas as referências na
 hora. Código fora de 8 a 10 dígitos não entra mais; os antigos ficam sem tipo.
+
+## ADR-006
+### Uma conexão SQLite compartilhada, com trava
+
+**Status:** Aceito em 09/12/2026 (Sprint 2).
+
+**Contexto.** As rotas síncronas do FastAPI rodam numa pool de threads e todas
+usavam a mesma `sqlite3.Connection`. No teste ponta a ponta da Sprint 2, o detalhe
+pediu várias miniaturas juntas e uma delas voltou 500 (`sqlite3.InterfaceError`).
+O erro já podia acontecer desde a Sprint 1; só não tinha aparecido.
+
+**Decisão.** `app/db.py` embrulha a conexão em `ConexaoSegura`: `execute`,
+`executemany` e `executescript` rodam dentro de uma `RLock` e devolvem as linhas
+já lidas, então nenhum cursor fica aberto fora da trava. Vale porque o app usa
+autocommit e não tem transação de vários comandos.
+
+**Alternativas descartadas.** Uma conexão por requisição: muda todas as rotas e o
+`app.state.con` dos testes. Rotas `async`: rodariam no laço de eventos e
+bloqueariam o servidor nas leituras do MinIO.
+
+**Consequências.** As consultas ficam em fila, o que é irrelevante no volume da
+Debora. Uma transação de vários comandos, se vier, precisa segurar a trava inteira.
+

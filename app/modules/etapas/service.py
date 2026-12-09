@@ -260,7 +260,8 @@ def quadro(con, faturadas_dias: int = 30) -> list[dict]:
         colunas[pos].append({"cod_produto": cod, **cad.descrever_codigo(cod, tipos, marcas),
                              "dificuldade": refs[cod]["dificuldade"], "dificuldade_nome": cl.NOMES.get(refs[cod]["dificuldade"]),
                              "fotos_status": refs[cod]["status"], "status": r["status"],
-                             "pessoa": pessoas.get(r["pessoa_id"]), "nf": r["nf"], "desde": desde, "dias": dias})
+                             "pessoa_id": r["pessoa_id"], "pessoa": pessoas.get(r["pessoa_id"]), "nf": r["nf"],
+                             "desde": desde, "dias": dias})
     for cartoes in colunas.values():
         cartoes.sort(key=lambda c: c["desde"] or "")
     return [{**e._asdict(), "cartoes": colunas[e.codigo]} for e in ETAPAS]
