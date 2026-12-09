@@ -22,8 +22,6 @@ figure img{width:150px;height:200px;object-fit:cover;border-radius:8px;backgroun
 figure.largo{width:260px}figure.largo img{width:260px;height:146px}
 figcaption{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;color:var(--suave)}
 figcaption span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.detalhe-grade{display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr);gap:14px;align-items:start}
-@media (max-width:1000px){.detalhe-grade{grid-template-columns:1fr}}
 .dif-basico{color:var(--verde);background:var(--verde-claro)}
 .dif-medio{color:var(--ambar);background:var(--ambar-claro)}
 .dif-complexo{color:var(--vermelho);background:var(--vermelho-claro)}
@@ -43,3 +41,6 @@ figcaption span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cad-lista li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 2px;border-top:1px solid #ecebe6;font-size:15px}
 .cad-form{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
 .cad-form input,.cad-form select{height:42px;font-size:15px;border:1px solid var(--borda);border-radius:8px;padding:0 10px;font-family:inherit}
+.classif{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;background:none;border:1px solid transparent;border-radius:8px;padding:4px 6px;margin:-4px -6px;font:inherit;cursor:pointer;text-align:left}
+.classif:hover{border-color:var(--borda);background:#fff}
+.classif-editar{color:var(--azul);font-weight:600}
