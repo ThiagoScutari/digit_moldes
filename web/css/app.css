@@ -34,3 +34,4 @@ h2{margin:0;font-size:15px;font-weight:600}
 .barra{height:5px;border-radius:3px;background:var(--linha);overflow:hidden}.barra>span{display:block;height:5px;background:var(--azul)}
 .grade2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .thumb{border-radius:8px;object-fit:cover;background:#ecebe6;flex-shrink:0}
+.link{background:none;border:0;padding:8px 0;font:inherit;font-size:15px;color:var(--azul);cursor:pointer}

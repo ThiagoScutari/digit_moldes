@@ -55,7 +55,25 @@ export function etiquetaStatus(status) {
 export const icone = {
   camera: () => svg('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="4"/>'),
   baixar: () => svg('<path d="M12 4v12M6 10l6 6 6-6M4 20h16"/>'),
+  casa: () => svg('<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>'),
+  lista: () => svg('<path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"/>'),
+  pasta: () => svg('<path d="M3 6h6l2 2h10v11H3z"/>'),
+  pessoas: () => svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 010 6.8M18.5 14.8c1.5.9 2.6 2.6 3 5.2"/>'),
+  mais: () => svg('<path d="M4 7h16M4 12h16M4 17h16"/>'),
+  chave: () => svg('<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/>'),
+  sair: () => svg('<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>'),
 };
+
+// Data AAAA-MM-DD sem fuso (as contas de dia são do servidor, em horário de Brasília).
+export function somarDias(iso, n) {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+export function diaPorExtenso(iso) {
+  const d = new Date(`${iso}T12:00:00Z`);
+  return d.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" });
+}
 function svg(corpo) {
   const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("width", "20"); s.setAttribute("height", "20");

@@ -5,8 +5,8 @@ moldes, e baixar tudo em ZIP. Leia `docs/01_object/spec.md` antes de mexer.
 
 ## Estado real do repositório
 
-- Git local, sem remoto configurado (09/12/2026).
-- Testes: `pytest` (24 testes). Armazenamento nos testes é `MemoriaStorage`;
+- Remoto: github.com/ThiagoScutari/digit_moldes. No ar em https://digitmolde.thiagoscutari.com.br (09/12/2026).
+- Testes: `pytest` (45 testes). Armazenamento nos testes é `MemoriaStorage`;
   **o MinIO real ainda não foi exercitado** (nenhum MinIO disponível no primeiro ciclo).
 - Telas conferidas de ponta a ponta com Chrome headless, não em celular real.
 
@@ -22,7 +22,8 @@ cp .env.example .env && docker compose up -d --build   # app + MinIO
 git config core.hooksPath .githooks      # uma vez por clone
 ```
 
-Celular: `http://<host>:8011/m/` · Computador: `http://<host>:8011/pc/`.
+Entrada: `http://<host>:8011/` → `/inicio/` (login em `/entrar/`). Telas: `/m/` digitalizar,
+`/meu/` Meu trabalho, `/pc/` referências, `/usuarios/`, `/senha/`.
 A câmera só abre em HTTPS (ou localhost).
 
 ## Restrições não óbvias
@@ -38,6 +39,11 @@ A câmera só abre em HTTPS (ou localhost).
   O auditor exige os dois iguais; mude os dois no mesmo commit.
 - **Portas 8011, 9008, 9009** estão no `docs/rules/PORT-REGISTRY.md`. Não troque sem
   registrar lá primeiro.
+- **Permissão é por área, no servidor.** Toda rota de dados declara `exige("<área>")`;
+  a matriz mora em `app/modules/usuarios/permissoes.py` e na spec (o auditor confere).
+  Esconder um botão na tela não protege nada.
+- **Coluna nova entra em `COLUNAS_NOVAS` de `app/db.py`** (ADR-004). Nunca apague nem
+  renomeie coluna.
 - **Dados da API entram no DOM só por `textContent`** (helper `h()` em `web/js/comum.js`).
 
 ## Ciclo de trabalho (executar sem pedir permissão a cada passo)
