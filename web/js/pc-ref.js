@@ -3,6 +3,7 @@ import * as nav from "./nav.js";
 import { cartaoEtapas, mover } from "./etapas-ui.js";
 import { editar, etiquetaDificuldade } from "./classificacao-ui.js";
 import { seletorPapel, campoPaineis, somaPaineis } from "./foto-ui.js";
+import { ampliar } from "./ref-modal.js";
 
 const conteudo = document.getElementById("conteudo");
 const voltar = conteudo.firstElementChild;
@@ -22,6 +23,7 @@ async function desenhar() {
   catch (e) { conteudo.replaceChildren(voltar, h("p", { class: "erro" }, e.message)); return; }
   document.title = `${ref.cod_produto} · Moldes`;
   const porCodigo = Object.fromEntries(papeis.map((p) => [p.codigo, p]));
+  const nomePapel = Object.fromEntries(papeis.map((p) => [p.codigo, p.nome]));
 
   // "A classificar" (fotos da carga do acervo) não está nos papéis da referência: entra só se tiver foto.
   // Cada foto: papel editável; no Quadro de moldes, os painéis daquele quadro (spec item 8).
@@ -38,7 +40,9 @@ async function desenhar() {
     return h("section", { class: "cartao grupo" },
       h("h2", {}, `${String(p.ordem).padStart(2, "0")} · ${p.nome}`, c === "quadro-moldes" ? somaQuadro : null),
       h("div", { class: "fotos" }, fotos.map((f) => h("figure", { class: f.largura > f.altura ? "largo" : "" },
-        h("a", { href: `/api/fotos/${f.id}/original`, "aria-label": `Baixar ${f.nome}` }, h("img", { src: `/api/fotos/${f.id}/miniatura`, alt: f.nome, loading: "lazy" })),
+        // Clicar amplia (setas passam as fotos da referência); baixar é só pelo ícone (spec item 8).
+        h("button", { type: "button", class: "foto-ampliar", "aria-label": `Ampliar ${f.nome}`, onclick: () => ampliar(ref.fotos, ref.fotos.indexOf(f), nomePapel) },
+          h("img", { src: `/api/fotos/${f.id}/miniatura`, alt: f.nome, loading: "lazy" })),
         h("figcaption", {}, h("span", { title: f.nome }, f.nome),
           h("a", { href: `/api/fotos/${f.id}/original`, "aria-label": `Baixar ${f.nome}`, style: "display:flex" }, icone.baixar())),
         h("div", { class: "foto-edicao" }, seletorPapel(f, papeis, desenhar),

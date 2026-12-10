@@ -130,7 +130,7 @@ export async function abrir(cod, ctx, aoMudar) {
 }
 
 // Foto ampliada: original ajustado à tela; clique alterna para 100%; setas passam; Esc fecha.
-function ampliar(fotos, i, nomePapel) {
+export function ampliar(fotos, i, nomePapel) {
   const img = h("img", { alt: "" });
   const legenda = h("span", {});
   const palco = h("div", { class: "visor-palco ajustada" }, img);
