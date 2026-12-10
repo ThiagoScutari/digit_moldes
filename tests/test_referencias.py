@@ -2,6 +2,8 @@ import pytest
 
 from app.modules.referencias.service import CodigoInvalido, normalizar
 
+from .conftest import enviar
+
 
 @pytest.mark.parametrize("entrada,esperado", [
     ("0022202902-0", "22202902"), (" 22202902 ", "22202902"), ("22202902", "22202902"),
@@ -33,3 +35,31 @@ def test_busca_parcial(cli):
         cli.post("/api/referencias", json={"cod_produto": c, "tem_piloto": True})
     achados = {r["cod_produto"] for r in cli.get("/api/referencias", params={"q": "222029"}).json()}
     assert achados == {"22202902", "22202907"}
+
+
+# Lista com miniatura (spec item 7; contrato "Lista com miniatura")
+def _capa(cli, cod):
+    return {r["cod_produto"]: r for r in cli.get("/api/referencias").json()}[cod]["capa_id"]
+
+
+def test_capa_e_a_piloto_frente(cli):
+    cli.post("/api/referencias", json={"cod_produto": "22202902", "tem_piloto": True})
+    enviar(cli, "22202902", "tag-frente")
+    f = enviar(cli, "22202902", "piloto-frente").json()
+    enviar(cli, "22202902", "piloto-costas")
+    assert _capa(cli, "22202902") == f["id"]
+
+
+def test_capa_nula_sem_piloto_frente(cli):
+    cli.post("/api/referencias", json={"cod_produto": "22202902", "tem_piloto": False})
+    enviar(cli, "22202902", "ficha-tecnica")
+    cli.post("/api/referencias", json={"cod_produto": "22202907", "tem_piloto": True})
+    assert _capa(cli, "22202902") is None
+    assert _capa(cli, "22202907") is None
+
+
+def test_capa_volta_a_nula_ao_apagar(cli):
+    cli.post("/api/referencias", json={"cod_produto": "22202902", "tem_piloto": True})
+    f = enviar(cli, "22202902", "piloto-frente").json()
+    assert cli.delete(f"/api/fotos/{f['id']}").status_code == 200
+    assert _capa(cli, "22202902") is None

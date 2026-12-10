@@ -94,6 +94,12 @@ São 16 tipos e 2 marcas iniciais.
   recalcula.
 - Limites alterados em Cadastros mudam o cálculo das próximas classificações.
 
+## Lista com miniatura
+
+- Cada referência da lista traz `capa_id`: o id da foto `piloto-frente`.
+- Referência sem essa foto (sem piloto ou ainda não fotografada): `capa_id` nulo.
+- Apagar a foto `piloto-frente` faz o `capa_id` voltar a nulo.
+
 ## Etapas
 
 - São 8 etapas, na ordem: recebido, digitalizacao, variante, conferencia,

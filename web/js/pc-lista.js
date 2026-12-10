@@ -1,15 +1,18 @@
 import { api, h, mb, dataCurta, etiquetaStatus, etiquetaEtapa, icone } from "./comum.js";
 import * as nav from "./nav.js";
 import { editar, etiquetaDificuldade } from "./classificacao-ui.js";
+import { abrir as abrirModal, camposDaLinha } from "./ref-modal.js";
 
 const $ = (id) => document.getElementById(id);
-let todas = [], visiveis = [], catalogo;
+let todas = [], visiveis = [], catalogo, ctxModal;
 const selecionadas = new Set();
 
 async function iniciar() {
-  try { await nav.montar({ area: "referencias", atual: "referencias" }); } catch (_) { return; }
-  const [cat, etapas] = await Promise.all([api("/api/catalogo"), api("/api/etapas")]);
+  let me;
+  try { me = await nav.montar({ area: "referencias", atual: "referencias" }); } catch (_) { return; }
+  const [cat, etapas, papeis] = await Promise.all([api("/api/catalogo"), api("/api/etapas"), api("/api/papeis")]);
   catalogo = cat;
+  ctxModal = { papeis, definicoes: etapas, catalogo: cat, podeMover: me.areas.includes("quadro_mover") };
   const opcoes = (sel, lista) => sel.append(...lista.map(([v, t]) => h("option", { value: v }, t)));
   opcoes($("f-etapa"), etapas.map((e) => [e.codigo, e.nome]));
   opcoes($("f-tipo"), cat.tipos.map((t) => [t.codigo, `${t.codigo} · ${t.nome}`]));
@@ -41,14 +44,16 @@ function desenhar() {
     const marcado = selecionadas.has(r.cod_produto);
     return h("tr", { class: marcado ? "sel" : "" },
       h("td", {}, h("input", { type: "checkbox", checked: marcado, "aria-label": `Selecionar ${r.cod_produto}`, onchange: (e) => alternar(r.cod_produto, e.target.checked) })),
+      h("td", { class: "capa-td" }, h("button", { type: "button", class: "capa", "aria-label": `Abrir fotos e classificação de ${r.cod_produto}`, onclick: () => abrirModal(r.cod_produto, ctxModal, (c) => atualizarLinha(r.cod_produto, c)) },
+        r.capa_id ? h("img", { src: `/api/fotos/${r.capa_id}/miniatura`, alt: "", loading: "lazy" }) : h("span", { class: "capa-vazia" }, "sem foto"))),
       h("td", {}, h("a", { href: `/pc/ref.html?cod=${encodeURIComponent(r.cod_produto)}`, style: "font-weight:600;text-decoration:none" }, r.cod_produto)),
       h("td", {}, [r.tipo_nome, r.marca_nome].filter(Boolean).join(" · ") || "—"),
       h("td", {}, etiquetaEtapa(r.etapa_nome, r.etapa_status)),
       h("td", {}, h("button", { type: "button", class: "classif", "aria-label": `Editar classificação de ${r.cod_produto}`, onclick: () => classificar(r) },
         etiquetaDificuldade(r.dificuldade, r.dificuldade_nome, r.dificuldade_manual),
-        r.paineis ? h("span", { class: "pequeno suave" }, `${r.paineis} painéis`) : null,
         r.modelagem_complexa ? h("span", { class: "pequeno suave", title: "Franzidos, drapeados ou torções" }, "franzidos") : null,
         h("span", { class: "pequeno classif-editar" }, "Editar"))),
+      h("td", { class: "dir" }, r.paineis ?? "—"),
       h("td", {}, etiquetaStatus(r.status)),
       h("td", { class: "dir" }, r.fotos),
       h("td", { class: "dir" }, r.fotos ? mb(r.bytes) : "—"),
@@ -62,7 +67,15 @@ function desenhar() {
 async function classificar(r) {
   const novo = await editar(r.cod_produto, { paineis: r.paineis, modelagem_complexa: r.modelagem_complexa, dificuldade: r.dificuldade,
     manual: !!r.dificuldade_manual }, catalogo.limites);
-  if (novo) await carregar();
+  if (novo) atualizarLinha(r.cod_produto, camposDaLinha(novo));
+}
+
+// Depois de salvar no modal: atualiza só a linha, sem recarregar a lista (spec item 20).
+function atualizarLinha(cod, campos) {
+  const r = todas.find((x) => x.cod_produto === cod);
+  if (!r) return;
+  Object.assign(r, campos);
+  desenhar();
 }
 
 function alternar(cod, sim) { sim ? selecionadas.add(cod) : selecionadas.delete(cod); desenhar(); }
