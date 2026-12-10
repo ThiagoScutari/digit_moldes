@@ -47,7 +47,7 @@ async function iniciar() {
         onclick: () => marcar((f) => f.papel_sugerido && f.papel_sugerido !== f.papel) }, "Marcar onde a IA sugere outro papel"),
       h("button", { type: "button", class: "btn btn-sm btn-contorno", onclick: () => { marcadas.clear(); desenhar(); } }, "Desmarcar"),
       btnAceitar, h("span", { class: "pequeno" }, "ou"), selDestino, btnAplicar),
-    h("p", { class: "pequeno suave", style: "margin:0" }, "\"Aceitar sugestões\" leva cada foto para o papel que a IA sugeriu para ela (frente que sobra vai para Piloto detalhe). \"Aplicar este papel\" leva todas as marcadas para o mesmo papel."),
+    h("p", { class: "pequeno suave", style: "margin:0" }, "\"Aceitar sugestões\" leva cada foto para o papel que a IA sugeriu para ela (frente ou costas que sobra vai para Piloto detalhe). \"Aplicar este papel\" leva todas as marcadas para o mesmo papel."),
     erros, grade);
   await carregar();
 }
@@ -122,9 +122,9 @@ function aplicarEscolhido() {
   aplicar(() => papel);
 }
 
-// Regra do Thiago (10/12/2026): ao aceitar sugestões, a foto de frente que não
-// cabe (Piloto frente já tem a sua) vai para Piloto detalhe.
-const SOBRA = { "piloto-frente": "piloto-detalhe" };
+// Regra do Thiago (10/12/2026): ao aceitar sugestões, a foto de frente ou costas
+// que não cabe (o papel já tem a sua) vai para Piloto detalhe.
+const SOBRA = { "piloto-frente": "piloto-detalhe", "piloto-costas": "piloto-detalhe" };
 
 async function aplicar(destinoDe, comSobra = false) {
   const alvo = fotos.filter((f) => marcadas.has(f.id));
@@ -147,7 +147,7 @@ async function aplicar(destinoDe, comSobra = false) {
   erros.replaceChildren(...Object.entries(grupos).map(([msg, xs]) => h("li", {},
     h("details", {}, h("summary", {}, `${xs.length} foto(s): ${msg}`),
       h("span", { class: "pequeno" }, xs.map((x) => `${x.f.cod_produto} (${x.f.nome})`).join(", "))))));
-  toast(`${ok} foto(s) reclassificada(s)${sobra ? ` (${sobra} em ${nomePapel["piloto-detalhe"]}, frente já ocupada)` : ""}${falhas.length ? `, ${falhas.length} ficaram onde estavam` : ""}.`);
+  toast(`${ok} foto(s) reclassificada(s)${sobra ? ` (${sobra} em ${nomePapel["piloto-detalhe"]}, frente ou costas já ocupada)` : ""}${falhas.length ? `, ${falhas.length} ficaram onde estavam` : ""}.`);
   desenhar();
 }
 

@@ -179,7 +179,7 @@ acervo que não deu para identificar. No detalhe aparece só quando tem foto.
     sugestão nas marcadas que têm uma (ou em todas as de confiança alta). Cada
     troca segue as regras do item 8 (máximo do papel; cheio fica listado como
     erro, sem parar as outras). Ao aceitar sugestões, a foto sugerida como Piloto
-    frente que não cabe (a referência já tem a sua) vai para **Piloto detalhe**
+    frente ou Piloto costas que não cabe (a referência já tem a sua) vai para **Piloto detalhe**
     (decisão do Thiago, 10/12/2026); as de confiança alta são aplicadas primeiro.
     "Aplicar este papel" não faz essa troca: leva todas para o papel escolhido. "Sugerir com IA" (só administrador) roda nas
     fotos da tela que ainda não têm sugestão, mostrando o progresso.
