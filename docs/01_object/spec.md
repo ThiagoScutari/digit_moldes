@@ -87,7 +87,9 @@ acervo que não deu para identificar. No detalhe aparece só quando tem foto.
    Enviar ou apagar foto depois disso volta o status para `em_andamento` se
    faltar obrigatória.
 7. **Lista (computador):** busca por codProduto (parcial), filtro por status,
-   seleção múltipla, campo para colar uma lista de códigos.
+   seleção múltipla, campo para colar uma lista de códigos. Cada linha mostra a
+   miniatura da Piloto frente (sem ela, uma caixa "sem foto") e uma coluna com os
+   painéis da referência.
 8. **Detalhe:** fotos agrupadas por papel, download de cada uma, ZIP da referência.
 9. **Download em massa:** ZIP com uma pasta por codProduto.
 
@@ -132,6 +134,14 @@ acervo que não deu para identificar. No detalhe aparece só quando tem foto.
     exportação em `.xlsx` e `.pdf`.
 19. **Cadastros (só administrador):** tipos de peça, marcas, pessoas (internas e
     externas) e limites de painéis.
+20. **Reclassificar pela miniatura:** na lista, clicar na miniatura abre um modal
+    com as fotos da piloto (frente, costas, detalhes) e da ficha técnica; cada foto
+    abre ampliada (original, ajustada à tela; clique alterna para 100%; setas
+    passam as fotos; Esc fecha). No mesmo modal: painéis, Classificação (mesmas
+    regras do item 14) e Etapa. Trocar a etapa segue as regras de "Etapas" e pede
+    responsável e NF como no Quadro; só quem tem a área `quadro_mover` troca, os
+    outros veem a etapa sem poder mudar. Salvar atualiza a linha da lista sem
+    recarregar a página.
 
 ## Etapas
 

@@ -62,7 +62,10 @@ def criar_recebida(con, cod: str, usuario_id: int) -> bool:
 
 def listar(con, busca: str = "", status: str = "", limite: int = 2000):
     sql = ("SELECT r.*, u.login AS criado_por_login, COUNT(f.id) AS fotos, "
-           "COALESCE(SUM(f.tamanho_bytes),0) AS bytes FROM referencia r "
+           "COALESCE(SUM(f.tamanho_bytes),0) AS bytes, "
+           # miniatura da lista (spec item 7): a Piloto frente, se houver
+           "(SELECT c.id FROM foto c WHERE c.cod_produto = r.cod_produto AND c.papel = 'piloto-frente' "
+           "ORDER BY c.sequencia LIMIT 1) AS capa_id FROM referencia r "
            "LEFT JOIN foto f ON f.cod_produto = r.cod_produto "
            "LEFT JOIN usuario u ON u.id = r.criado_por WHERE 1=1")
     args: list = []
