@@ -85,11 +85,42 @@ def tocar(con, cod: str) -> None:
     con.execute("UPDATE referencia SET atualizado_em=? WHERE cod_produto=?", (agora(), cod))
 
 
-def recalcular_status(con, cod: str) -> None:
-    """Completa que perdeu uma obrigatória volta a em_andamento."""
+PAPEIS_PILOTO = ("piloto-frente", "piloto-costas", "piloto-detalhe")
+
+
+def completa_por_paineis(con, r) -> bool:
+    """Painéis informados e uma foto da piloto: completa (spec, funcionalidade 6, decisão de 10/12/2026)."""
+    if r["paineis"] is None:
+        return False
+    return con.execute(f"SELECT 1 FROM foto WHERE cod_produto=? AND papel IN ({','.join('?' * len(PAPEIS_PILOTO))})",
+                       (r["cod_produto"], *PAPEIS_PILOTO)).fetchone() is not None
+
+
+def definir_status(con, cod: str, status: str, usuario_id: int) -> None:
+    """Selo Fotos editado à mão no detalhe. Não mexe nas etapas."""
+    if status not in STATUS:
+        raise ValueError(f"status inválido: {status}")
+    obter(con, cod)
+    t = agora()
+    if status == "completa":
+        con.execute("UPDATE referencia SET status='completa', concluido_por=?, concluido_em=?, atualizado_em=? "
+                    "WHERE cod_produto=?", (usuario_id, t, t, cod))
+    else:
+        con.execute("UPDATE referencia SET status='em_andamento', concluido_por=NULL, concluido_em=NULL, atualizado_em=? "
+                    "WHERE cod_produto=?", (t, cod))
+
+
+def recalcular_status(con, cod: str, usuario_id: int | None = None) -> None:
+    """Completa que perdeu uma obrigatória (e não vale pelos painéis) volta a em_andamento;
+    em andamento com painéis e foto da piloto vira completa."""
     from app.modules.fotos import service as fotos
     r = obter(con, cod)
-    if r["status"] == "completa" and fotos.faltantes(con, cod):
+    por_paineis = completa_por_paineis(con, r)
+    if r["status"] == "em_andamento" and por_paineis:
+        con.execute("UPDATE referencia SET status='completa', concluido_por=?, concluido_em=? WHERE cod_produto=?",
+                    (usuario_id or r["criado_por"], agora(), cod))
+        return
+    if r["status"] == "completa" and not por_paineis and fotos.faltantes(con, cod):
         from app.modules.etapas import service as etapas
         con.execute("UPDATE referencia SET status='em_andamento', concluido_por=NULL, concluido_em=NULL "
                     "WHERE cod_produto=?", (cod,))

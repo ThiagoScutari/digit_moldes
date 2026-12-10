@@ -42,6 +42,14 @@ São 16 tipos e 2 marcas iniciais.
 - Concluir com tudo: status `completa`.
 - Apagar foto obrigatória de referência completa: status volta a `em_andamento`.
 - A mesma foto (mesmo sha256) enviada duas vezes na mesma referência: erro 409.
+- Painéis informados e uma foto da piloto: status `completa` sem concluir; tirar
+  os painéis (e faltando obrigatória) volta a `em_andamento`.
+- Status à mão: `completa` grava quem concluiu; status inválido: 422.
+- Trocar o papel de uma foto: vai para o fim do papel novo; papel cheio: 409;
+  papel desconhecido: 422; papel de piloto em referência sem piloto passa a
+  "com piloto".
+- Painéis por foto do quadro: a soma vira os painéis da referência e a
+  classificação; foto fora do quadro: 422; sair do quadro apaga o número.
 
 ## Download
 
@@ -127,7 +135,10 @@ São 16 tipos e 2 marcas iniciais.
 
 ## Relatórios
 
-- São 10 relatórios. Cada um responde em JSON, `.xlsx` e `.pdf`.
+- São 11 relatórios. Cada um responde em JSON, `.xlsx` e `.pdf`.
 - `a-faturar` lista só entregues sem Faturado concluído.
 - `ciclo-amc` traz os dias do Recebido à Entrega e a média na última linha.
 - Filtro de marca e tipo restringe todas as linhas.
+- `geral` traz uma linha por referência (com e sem etapa), com faturamento vazio
+  enquanto não faturada.
+- Relatório sem período não mostra "null" na tela (bug de 10/12/2026).

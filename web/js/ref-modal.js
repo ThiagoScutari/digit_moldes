@@ -1,14 +1,16 @@
-// Modal da miniatura na lista do PC (spec item 20): fotos da piloto e da ficha técnica,
-// foto ampliada, e troca de Classificação e Etapa sem sair da lista.
+// Modal da miniatura na lista do PC (spec item 20): fotos da piloto e da ficha técnica, no meio os
+// quadros de moldes com os painéis de cada um, foto ampliada, e troca de Classificação e Etapa sem sair da lista.
 import { api, h, toast, etiquetaEtapa } from "./comum.js";
 import { camposClassificacao } from "./classificacao-ui.js";
 import { mover } from "./etapas-ui.js";
+import { campoPaineis, somaPaineis } from "./foto-ui.js";
 
 const PAPEIS_DO_MODAL = ["piloto-frente", "piloto-costas", "piloto-detalhe", "ficha-tecnica"];
 
 // Campos da linha da lista que saem do detalhe (GET/PUT) ou da resposta do mover.
 export function camposDaLinha(resp) {
   const out = {};
+  if (resp.status) out.status = resp.status;  // painéis + foto da piloto deixam a referência completa (spec item 6)
   if (resp.classificacao) {
     const c = resp.classificacao;
     Object.assign(out, { paineis: c.paineis, modelagem_complexa: c.modelagem_complexa, dificuldade: c.dificuldade,
@@ -48,10 +50,11 @@ export async function abrir(cod, ctx, aoMudar) {
   subtitulo();
 
   // Fotos: piloto (se a referência tem) e ficha técnica.
-  const fotos = ref.fotos.filter((f) => PAPEIS_DO_MODAL.includes(f.papel));
+  const quadros = ref.fotos.filter((f) => f.papel === "quadro-moldes");
+  const fotos = [...ref.fotos.filter((f) => PAPEIS_DO_MODAL.includes(f.papel)), ...quadros];  // ordem das setas no ampliar
   const papeisVisiveis = PAPEIS_DO_MODAL.filter((c) => ref.papeis.includes(c) || fotos.some((f) => f.papel === c));
   const grupos = papeisVisiveis.map((c) => {
-    const doPapel = fotos.filter((f) => f.papel === c);
+    const doPapel = fotos.filter((f) => f.papel === c && f.papel !== "quadro-moldes");
     return h("section", { class: "rm-grupo" }, h("h3", {}, nomePapel[c] || c),
       doPapel.length
         ? h("div", { class: "rm-fotos" }, doPapel.map((f) => h("button", { type: "button", class: "rm-foto", "aria-label": `Ampliar ${f.nome}`,
@@ -60,6 +63,26 @@ export async function abrir(cod, ctx, aoMudar) {
   });
   const colFotos = h("div", { class: "rm-col-fotos" },
     ref.tem_piloto ? null : h("p", { class: "pequeno suave", style: "margin:0" }, "Referência sem peça piloto."), grupos);
+
+  // Quadros de moldes: painéis por quadro; a soma vira os painéis da referência (spec item 8).
+  const soma = h("span", { class: "pequeno suave" });
+  const mostrarSoma = () => { const n = somaPaineis(quadros); soma.textContent = n ? `${n} painéis no total` : "Digite os painéis de cada quadro."; };
+  mostrarSoma();
+  const colQuadro = h("div", { class: "rm-col-quadro" },
+    h("h3", {}, nomePapel["quadro-moldes"] || "Quadro de moldes"), soma,
+    quadros.length
+      ? h("div", { class: "rm-quadros" }, quadros.map((f) => h("div", { class: "rm-quadro" },
+          h("button", { type: "button", class: "rm-foto", "aria-label": `Ampliar ${f.nome}`, onclick: () => ampliar(fotos, fotos.indexOf(f), nomePapel) },
+            h("img", { src: `/api/fotos/${f.id}/miniatura`, alt: f.nome, loading: "lazy" })),
+          campoPaineis(f, async () => {
+            mostrarSoma();
+            ref = await api(`/api/referencias/${encodeURIComponent(cod)}`);
+            campos.paineis.value = ref.classificacao.paineis ?? "";
+            campos.paineis.dispatchEvent(new Event("input"));
+            subtitulo();
+            aoMudar(camposDaLinha(ref));
+          }))))
+      : h("p", { class: "pequeno suave", style: "margin:0" }, "Sem foto."));
 
   // Classificação: mesmos campos do modal "Editar"; salva pelo PUT que já existe.
   const campos = camposClassificacao({ paineis: ref.classificacao.paineis, modelagem_complexa: ref.classificacao.modelagem_complexa,
@@ -102,7 +125,7 @@ export async function abrir(cod, ctx, aoMudar) {
   };
   desenharEtapa();
 
-  corpo.replaceChildren(colFotos, h("div", { class: "rm-col-edicao" }, caixaEtapa, form,
+  corpo.replaceChildren(colFotos, colQuadro, h("div", { class: "rm-col-edicao" }, caixaEtapa, form,
     h("a", { href: `/pc/ref.html?cod=${encodeURIComponent(cod)}`, class: "pequeno" }, "Abrir o detalhe completo")));
 }
 

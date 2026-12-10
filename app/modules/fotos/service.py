@@ -73,6 +73,7 @@ def enviar(con, storage, cod: str, papel: str, dados: bytes, usuario_id: int) ->
         "sha256, enviado_por, enviado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
         (cod, papel, seq, objeto, thumb, len(dados), img.width, img.height, sha, usuario_id, agora()))
     referencias.tocar(con, cod)
+    referencias.recalcular_status(con, cod, usuario_id)
     return descrever(con, cur.lastrowid)
 
 
@@ -88,7 +89,7 @@ def descrever(con, foto_id: int) -> dict:
     return {
         "id": f["id"], "papel": f["papel"], "sequencia": f["sequencia"],
         "tamanho_bytes": f["tamanho_bytes"], "largura": f["largura"], "altura": f["altura"],
-        "enviado_em": f["enviado_em"],
+        "enviado_em": f["enviado_em"], "paineis": f["paineis"],
         "nome": nome_arquivo(f["cod_produto"], f["papel"], f["sequencia"], _extensao(f["objeto"])),
     }
 
@@ -105,8 +106,53 @@ def apagar(con, storage, foto_id: int) -> None:
     f = obter(con, foto_id)
     storage.mover(f["objeto"], f"lixeira/{f['objeto']}")
     con.execute("DELETE FROM foto WHERE id=?", (foto_id,))
+    if f["papel"] == QUADRO and f["paineis"] is not None:
+        _somar_paineis(con, f["cod_produto"], f["enviado_por"])
     referencias.tocar(con, f["cod_produto"])
     referencias.recalcular_status(con, f["cod_produto"])
+
+
+QUADRO = "quadro-moldes"
+
+
+def _somar_paineis(con, cod: str, usuario_id: int) -> None:
+    """Soma dos painéis das fotos do quadro vira os painéis da referência (spec, item 8)."""
+    from app.modules.classificacao import service as classificacao
+    total, qtd = con.execute("SELECT COALESCE(SUM(paineis),0), COUNT(paineis) FROM foto WHERE cod_produto=? AND papel=?",
+                             (cod, QUADRO)).fetchone()
+    classificacao.definir_paineis(con, cod, min(total, 999) if qtd else None, usuario_id)
+
+
+def definir_paineis(con, foto_id: int, paineis: int | None, usuario_id: int) -> None:
+    f = obter(con, foto_id)
+    if f["papel"] != QUADRO:
+        raise Recusada("painéis só nas fotos do Quadro de moldes", 422)
+    if paineis is not None and not (0 < paineis <= 999):
+        raise Recusada("painéis: um número de 1 a 999", 422)
+    con.execute("UPDATE foto SET paineis=? WHERE id=?", (paineis, foto_id))
+    _somar_paineis(con, f["cod_produto"], usuario_id)
+    referencias.tocar(con, f["cod_produto"])
+
+
+def mudar_papel(con, foto_id: int, papel: str, usuario_id: int) -> None:
+    """Reclassifica uma foto: vai para o fim do papel novo (spec, item 8)."""
+    f = obter(con, foto_id)
+    if papel not in POR_CODIGO:
+        raise Recusada(f"papel desconhecido: {papel}", 422)
+    if papel == f["papel"]:
+        return
+    cod, p = f["cod_produto"], POR_CODIGO[papel]
+    qtd, ultima = con.execute("SELECT COUNT(*), COALESCE(MAX(sequencia),0) FROM foto WHERE cod_produto=? AND papel=?",
+                              (cod, papel)).fetchone()
+    if qtd >= p.maximo:
+        raise Recusada(f"{p.nome} já tem {p.maximo} foto(s); troque o papel da outra antes", 409)
+    if p.so_com_piloto:
+        con.execute("UPDATE referencia SET tem_piloto=1, piloto_definido=1 WHERE cod_produto=? AND tem_piloto=0", (cod,))
+    con.execute("UPDATE foto SET papel=?, sequencia=?, paineis=NULL WHERE id=?", (papel, ultima + 1, foto_id))
+    if f["papel"] == QUADRO and f["paineis"] is not None:
+        _somar_paineis(con, cod, usuario_id)
+    referencias.tocar(con, cod)
+    referencias.recalcular_status(con, cod, usuario_id)
 
 
 def arquivos_para_zip(con, cod: str) -> list[tuple[str, str]]:

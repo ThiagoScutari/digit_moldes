@@ -2,6 +2,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import Response, StreamingResponse
+from pydantic import BaseModel
 
 from app.modules.referencias import service as referencias
 from app.modules.usuarios.router import exige, usuario_atual
@@ -48,6 +49,36 @@ def apagar(foto_id: int, request: Request, _=Depends(exige("digitalizar"))):
     except referencias.NaoEncontrada:
         raise HTTPException(404, "foto não encontrada")
     return {"ok": True}
+
+
+class NovoPapel(BaseModel):
+    papel: str
+
+
+class PaineisDaFoto(BaseModel):
+    paineis: int | None = None
+
+
+@router.put("/fotos/{foto_id}/papel")
+def mudar_papel(foto_id: int, dados: NovoPapel, request: Request, u=Depends(exige("referencias"))):
+    con, _ = _ctx(request)
+    _foto(con, foto_id)
+    try:
+        service.mudar_papel(con, foto_id, dados.papel, u["id"])
+    except service.Recusada as e:
+        raise HTTPException(e.codigo_http, str(e))
+    return service.descrever(con, foto_id)
+
+
+@router.put("/fotos/{foto_id}/paineis")
+def paineis(foto_id: int, dados: PaineisDaFoto, request: Request, u=Depends(exige("referencias"))):
+    con, _ = _ctx(request)
+    _foto(con, foto_id)
+    try:
+        service.definir_paineis(con, foto_id, dados.paineis, u["id"])
+    except service.Recusada as e:
+        raise HTTPException(e.codigo_http, str(e))
+    return service.descrever(con, foto_id)
 
 
 def _foto(con, foto_id):

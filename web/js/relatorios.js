@@ -3,7 +3,7 @@ import { api, h, icone, somarDias } from "./comum.js";
 import * as nav from "./nav.js";
 
 const main = document.getElementById("conteudo");
-let lista, catalogo, etapas, atual = null;
+let lista, catalogo, etapas, atual = null, pedido = 0;
 const q = new URLSearchParams(location.search);
 const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);  // Brasília
 const campos = {
@@ -63,18 +63,30 @@ async function gerar() {
     h("a", { class: "btn btn-pri btn-sm", href: `/api/relatorios/${atual.codigo}?${parametros("xlsx")}` }, icone.baixar(), "Excel (.xlsx)"),
     h("a", { class: "btn btn-sm btn-contorno", href: `/api/relatorios/${atual.codigo}?${parametros("pdf")}` }, icone.baixar(), "PDF"));
   const info = h("p", { class: "pequeno suave", style: "margin:0" });
-  saida.replaceChildren(h("div", { style: "display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start" },
+  // replaceChildren escreve "null" para filho nulo (relatório sem período): só os que existem.
+  saida.replaceChildren(...[h("div", { style: "display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start" },
     h("div", { style: "display:flex;flex-direction:column;gap:4px" }, h("h2", { style: "font-size:20px" }, atual.nome), h("span", { class: "pequeno suave" }, atual.descricao)), botoes),
-    atalhos, filtros, info, tabela);
+    atalhos, filtros, info, tabela].filter(Boolean));
+  const meu = ++pedido;  // trocar de relatório no meio da carga: a resposta antiga não sobrescreve a nova
   try {
-    const r = await api(`/api/relatorios/${atual.codigo}?${parametros("json")}`);
+    const url = `/api/relatorios/${atual.codigo}?${parametros("json")}`;
+    let r;
+    // "Failed to fetch" = a conexão caiu antes da resposta (rede, ou o app reiniciando): tenta mais uma vez.
+    try { r = await api(url); } catch (e) { if (e instanceof TypeError) { await new Promise((ok) => setTimeout(ok, 1500)); r = await api(url); } else throw e; }
+    if (meu !== pedido) return;
     info.textContent = `${r.total} registro(s) · gerado em ${r.gerado_em}`;
     tabela.replaceChildren(r.linhas.length ? h("table", { style: "min-width:0" },
       h("thead", {}, h("tr", {}, r.colunas.map((c) => h("th", {}, c)))),
       h("tbody", {}, r.linhas.map((l) => h("tr", { style: ["Total", "Média"].includes(l[0]) ? "font-weight:700" : "" }, l.map((v, i) =>
         h("td", { class: typeof v === "number" ? "dir" : "" }, i === r.colunas.indexOf("codProduto") && /^\d+$/.test(v) ? h("a", { href: `/pc/ref.html?cod=${v}` }, v) : v ?? ""))))))
       : h("p", { class: "suave", style: "padding:16px;margin:0" }, "Nenhum registro com esses filtros."));
-  } catch (e) { tabela.replaceChildren(h("p", { class: "erro", style: "padding:16px;margin:0" }, e.message)); }
+  } catch (e) {
+    if (meu !== pedido) return;
+    const rede = e instanceof TypeError;
+    tabela.replaceChildren(h("div", { style: "padding:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap" },
+      h("p", { class: "erro", style: "margin:0" }, rede ? "Sem resposta do servidor. Confira a internet e tente de novo." : e.message),
+      h("button", { type: "button", class: "btn btn-sm", onclick: gerar }, "Tentar de novo")));
+  }
 }
 
 iniciar();
