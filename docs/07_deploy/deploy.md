@@ -80,6 +80,11 @@ ssh -p 22022 thiago@162.240.102.45 'cd /workspace/digitmoldes && sudo docker com
 
 O `.env` não está no tar e não é sobrescrito.
 
+Logo depois do `up`, o domínio responde **404 em tudo** por uns 20 s: o Traefik só
+encaminha para contêiner `healthy` e o `moldes-app` fica `health: starting`. Espere
+`sudo docker inspect -f '{{.State.Health.Status}}' moldes-app` dar `healthy` antes de
+testar (visto no deploy de 10/12/2026, miniatura e modal da lista do PC).
+
 ## Backup
 
 - SQLite: volume `moldes-dados` (`/data/moldes.db`).
