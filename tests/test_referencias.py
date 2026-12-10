@@ -45,14 +45,23 @@ def _capa(cli, cod):
 def test_capa_e_a_piloto_frente(cli):
     cli.post("/api/referencias", json={"cod_produto": "22202902", "tem_piloto": True})
     enviar(cli, "22202902", "tag-frente")
+    enviar(cli, "22202902", "ficha-tecnica")
     f = enviar(cli, "22202902", "piloto-frente").json()
     enviar(cli, "22202902", "piloto-costas")
     assert _capa(cli, "22202902") == f["id"]
 
 
-def test_capa_nula_sem_piloto_frente(cli):
+def test_capa_e_a_ficha_sem_piloto_frente(cli):
     cli.post("/api/referencias", json={"cod_produto": "22202902", "tem_piloto": False})
+    enviar(cli, "22202902", "tag-frente")
+    f = enviar(cli, "22202902", "ficha-tecnica").json()
     enviar(cli, "22202902", "ficha-tecnica")
+    assert _capa(cli, "22202902") == f["id"]
+
+
+def test_capa_nula_sem_piloto_frente_nem_ficha(cli):
+    cli.post("/api/referencias", json={"cod_produto": "22202902", "tem_piloto": False})
+    enviar(cli, "22202902", "tag-frente")
     cli.post("/api/referencias", json={"cod_produto": "22202907", "tem_piloto": True})
     assert _capa(cli, "22202902") is None
     assert _capa(cli, "22202907") is None

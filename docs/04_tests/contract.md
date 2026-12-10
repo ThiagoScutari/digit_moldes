@@ -113,7 +113,8 @@ São 16 tipos e 2 marcas iniciais.
 ## Lista com miniatura
 
 - Cada referência da lista traz `capa_id`: o id da foto `piloto-frente`.
-- Referência sem essa foto (sem piloto ou ainda não fotografada): `capa_id` nulo.
+- Sem `piloto-frente`, `capa_id` é a primeira `ficha-tecnica` (por sequência).
+- Referência sem nenhuma das duas: `capa_id` nulo.
 - Apagar a foto `piloto-frente` faz o `capa_id` voltar a nulo.
 
 ## Etapas
