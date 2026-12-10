@@ -9,6 +9,7 @@ const ITENS = [
   { id: "referencias", area: "referencias", rot: "Referências", href: "/pc/", ic: "pasta" },
   { id: "quadro", area: "quadro_ver", rot: "Quadro", href: "/quadro/", ic: "quadro" },
   { id: "relatorios", area: "relatorios", rot: "Relatórios", href: "/relatorios/", ic: "grafico" },
+  { id: "classificar", area: "referencias", rot: "Classificar fotos", href: "/classificar/", ic: "etiqueta" },
   { id: "cadastros", area: "cadastros", rot: "Cadastros", href: "/cadastros/", ic: "ajustes" },
   { id: "usuarios", area: "usuarios", rot: "Usuários", href: "/usuarios/", ic: "pessoas" },
 ];

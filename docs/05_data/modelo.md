@@ -56,6 +56,9 @@ SQLite em arquivo (`DB_PATH`, padrão `data/moldes.db`) para metadados; MinIO
 | enviado_por | INTEGER | → usuario.id |
 | enviado_em | TEXT | |
 | paineis | INTEGER | só no Quadro de moldes: painéis daquele quadro (a soma vai para referencia.paineis) |
+| papel_sugerido | TEXT | papel sugerido pela IA (ADR-009); `a-classificar` = não soube |
+| sugestao_confianca | TEXT | alta, media ou baixa |
+| sugerido_em | TEXT | quando a IA olhou a foto |
 
 `UNIQUE (cod_produto, papel, sequencia)` e `UNIQUE (cod_produto, sha256)`.
 

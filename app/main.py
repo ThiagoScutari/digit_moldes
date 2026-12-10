@@ -14,6 +14,7 @@ from app.modules.etapas.router import router as etapas_router
 from app.modules.fotos.router import router as fotos_router
 from app.modules.referencias.router import router as referencias_router
 from app.modules.relatorios.router import router as relatorios_router
+from app.modules.sugestao.router import router as sugestao_router
 from app.modules.usuarios import service as usuarios
 from app.modules.usuarios.router import router as usuarios_router
 
@@ -35,10 +36,14 @@ def criar_app(config: Config | None = None, storage=None) -> FastAPI:
                                config.minio_bucket, config.minio_secure)
     app.state.storage = storage
     usuarios.garantir_admin(app.state.con, config.admin_login, config.admin_senha)
+    app.state.cliente_ia = None  # sugestão de papel (ADR-009): só com a chave
+    if config.anthropic_api_key:
+        import anthropic
+        app.state.cliente_ia = anthropic.Anthropic(api_key=config.anthropic_api_key, timeout=60.0)
     print(f"[moldes] configuracao efetiva: {config.resumo()}", flush=True)
 
     for r in (usuarios_router, referencias_router, fotos_router, downloads_router, cadastros_router, etapas_router,
-              relatorios_router):
+              relatorios_router, sugestao_router):
         app.include_router(r)
 
     @app.get("/api/health")

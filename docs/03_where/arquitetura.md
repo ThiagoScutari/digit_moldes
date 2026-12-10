@@ -48,6 +48,7 @@ Na VPS, todas publicadas só em `127.0.0.1`; o acesso público passa pelo Traefi
 | `COOKIE_SECURE` | `true` |
 | `ADMIN_LOGIN` | `admin` |
 | `ADMIN_SENHA` | (sem padrão; cria o admin no primeiro boot) |
+| `ANTHROPIC_API_KEY` | (sem padrão; sem ela a sugestão de papel por IA fica desligada) |
 
 `MINIO_ENDPOINT=memoria` guarda os arquivos na memória do processo: só para
 desenvolvimento local sem MinIO; tudo some ao reiniciar.
