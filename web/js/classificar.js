@@ -18,15 +18,18 @@ const progresso = h("span", { class: "pequeno", role: "status" });
 const erros = h("ul", { class: "cl-erros" });
 const grade = h("div", { class: "cl-grade" });
 const btnIa = h("button", { type: "button", class: "btn btn-pri btn-sm", onclick: sugerirTodas }, "Sugerir com IA");
-const btnAplicar = h("button", { type: "button", class: "btn btn-sm", onclick: () => aplicar(() => selDestino.value) }, "Aplicar às marcadas");
-const btnAceitar = h("button", { type: "button", class: "btn btn-sm", onclick: () => aplicar((f) => f.papel_sugerido) }, "Aceitar sugestões das marcadas");
+// "Aplicar" usa o papel escolhido na caixa, igual para todas; por isso a caixa começa vazia e pede confirmação
+// (10/12/2026: com "Piloto frente" pré-escolhido, um lote inteiro foi parar em Piloto frente).
+const btnAplicar = h("button", { type: "button", class: "btn btn-sm", onclick: aplicarEscolhido }, "Aplicar este papel às marcadas");
+const btnAceitar = h("button", { type: "button", class: "btn btn-pri btn-sm", onclick: () => aplicar((f) => f.papel_sugerido) }, "Aceitar sugestões das marcadas");
 
 async function iniciar() {
   try { me = await nav.montar({ area: "referencias", atual: "classificar" }); } catch (_) { return; }
   [papeis, ia] = await Promise.all([api("/api/papeis"), api("/api/sugestao")]);
   nomePapel = Object.fromEntries(papeis.map((p) => [p.codigo, p.nome]));
   selPapel.append(...papeis.map((p) => h("option", { value: p.codigo, selected: p.codigo === "a-classificar" }, p.nome)));
-  selDestino.append(...papeis.map((p) => h("option", { value: p.codigo }, p.nome)));
+  selDestino.append(h("option", { value: "" }, "Escolha o papel…"), ...papeis.map((p) => h("option", { value: p.codigo }, p.nome)));
+  selDestino.addEventListener("change", desenhar);
   selPapel.addEventListener("change", carregar);
   selFiltro.addEventListener("change", desenhar);
   const podeIa = ia.ligada && me.areas.includes("cadastros");
@@ -40,8 +43,11 @@ async function iniciar() {
     h("div", { class: "cl-barra" },
       h("button", { type: "button", class: "btn btn-sm btn-contorno", onclick: () => marcar((f) => true) }, "Marcar todas"),
       h("button", { type: "button", class: "btn btn-sm btn-contorno", onclick: () => marcar((f) => f.sugestao_confianca === "alta") }, "Marcar as de confiança alta"),
+      h("button", { type: "button", class: "btn btn-sm btn-contorno", title: "Fotos cuja sugestão da IA é outro papel que o atual",
+        onclick: () => marcar((f) => f.papel_sugerido && f.papel_sugerido !== f.papel) }, "Marcar onde a IA sugere outro papel"),
       h("button", { type: "button", class: "btn btn-sm btn-contorno", onclick: () => { marcadas.clear(); desenhar(); } }, "Desmarcar"),
       btnAceitar, h("span", { class: "pequeno" }, "ou"), selDestino, btnAplicar),
+    h("p", { class: "pequeno suave", style: "margin:0" }, "\"Aceitar sugestões\" leva cada foto para o papel que a IA sugeriu para ela. \"Aplicar este papel\" leva todas as marcadas para o mesmo papel."),
     erros, grade);
   await carregar();
 }
@@ -66,7 +72,8 @@ function desenhar() {
   info.textContent = `${fotos.length} foto(s) em ${nomePapel[selPapel.value]} · ${semSug} sem sugestão · ${marcadas.size} marcada(s)`;
   btnIa.textContent = semSug ? `Sugerir com IA (${semSug})` : "Sugerir com IA";
   btnIa.disabled = !semSug;
-  btnAplicar.disabled = btnAceitar.disabled = !marcadas.size;
+  btnAceitar.disabled = !marcadas.size;
+  btnAplicar.disabled = !marcadas.size || !selDestino.value;
   grade.replaceChildren(...(lista.length ? lista.map(cartao) : [h("p", { class: "suave" }, "Nenhuma foto aqui.")]));
 }
 
@@ -108,20 +115,32 @@ async function sugerirTodas() {
   desenhar();
 }
 
+function aplicarEscolhido() {
+  const papel = selDestino.value;
+  if (!papel) return;
+  if (!confirm(`Levar as ${marcadas.size} foto(s) marcadas para "${nomePapel[papel]}"? Todas vão para este mesmo papel.`)) return;
+  aplicar(() => papel);
+}
+
 async function aplicar(destinoDe) {
   const alvo = fotos.filter((f) => marcadas.has(f.id));
-  const linhas = [];
+  const falhas = [];
   let ok = 0;
   btnAplicar.disabled = btnAceitar.disabled = true;
   for (const f of alvo) {
     const papel = destinoDe(f);
     if (!papel || papel === f.papel) continue;
     try { await api(`/api/fotos/${f.id}/papel`, { method: "PUT", json: { papel } }); ok++; marcadas.delete(f.id); f.papel = papel; }
-    catch (e) { linhas.push(h("li", {}, `${f.cod_produto} (${f.nome}): ${e.message}`)); }
+    catch (e) { falhas.push({ f, papel, msg: e.status === 409 ? `${nomePapel[papel]} já está cheio nesta referência` : e.message }); }
   }
   fotos = fotos.filter((f) => f.papel === selPapel.value);
-  erros.replaceChildren(...linhas);
-  toast(`${ok} foto(s) reclassificada(s)${linhas.length ? `, ${linhas.length} com erro` : ""}.`);
+  // Erros agrupados pelo motivo (um lote grande dava uma linha por foto).
+  const grupos = {};
+  for (const x of falhas) (grupos[x.msg] ||= []).push(x);
+  erros.replaceChildren(...Object.entries(grupos).map(([msg, xs]) => h("li", {},
+    h("details", {}, h("summary", {}, `${xs.length} foto(s): ${msg}`),
+      h("span", { class: "pequeno" }, xs.map((x) => `${x.f.cod_produto} (${x.f.nome})`).join(", "))))));
+  toast(`${ok} foto(s) reclassificada(s)${falhas.length ? `, ${falhas.length} ficaram onde estavam` : ""}.`);
   desenhar();
 }
 
