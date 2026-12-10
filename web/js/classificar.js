@@ -21,7 +21,7 @@ const btnIa = h("button", { type: "button", class: "btn btn-pri btn-sm", onclick
 // "Aplicar" usa o papel escolhido na caixa, igual para todas; por isso a caixa começa vazia e pede confirmação
 // (10/12/2026: com "Piloto frente" pré-escolhido, um lote inteiro foi parar em Piloto frente).
 const btnAplicar = h("button", { type: "button", class: "btn btn-sm", onclick: aplicarEscolhido }, "Aplicar este papel às marcadas");
-const btnAceitar = h("button", { type: "button", class: "btn btn-pri btn-sm", onclick: () => aplicar((f) => f.papel_sugerido) }, "Aceitar sugestões das marcadas");
+const btnAceitar = h("button", { type: "button", class: "btn btn-pri btn-sm", onclick: () => aplicar((f) => f.papel_sugerido, true) }, "Aceitar sugestões das marcadas");
 
 async function iniciar() {
   try { me = await nav.montar({ area: "referencias", atual: "classificar" }); } catch (_) { return; }
@@ -47,7 +47,7 @@ async function iniciar() {
         onclick: () => marcar((f) => f.papel_sugerido && f.papel_sugerido !== f.papel) }, "Marcar onde a IA sugere outro papel"),
       h("button", { type: "button", class: "btn btn-sm btn-contorno", onclick: () => { marcadas.clear(); desenhar(); } }, "Desmarcar"),
       btnAceitar, h("span", { class: "pequeno" }, "ou"), selDestino, btnAplicar),
-    h("p", { class: "pequeno suave", style: "margin:0" }, "\"Aceitar sugestões\" leva cada foto para o papel que a IA sugeriu para ela. \"Aplicar este papel\" leva todas as marcadas para o mesmo papel."),
+    h("p", { class: "pequeno suave", style: "margin:0" }, "\"Aceitar sugestões\" leva cada foto para o papel que a IA sugeriu para ela (frente ou costas que sobra vai para Piloto detalhe). \"Aplicar este papel\" leva todas as marcadas para o mesmo papel."),
     erros, grade);
   await carregar();
 }
@@ -122,16 +122,23 @@ function aplicarEscolhido() {
   aplicar(() => papel);
 }
 
-async function aplicar(destinoDe) {
+// Regra do Thiago (10/12/2026): ao aceitar sugestões, a foto de frente ou costas
+// que não cabe (o papel já tem a sua) vai para Piloto detalhe.
+const SOBRA = { "piloto-frente": "piloto-detalhe", "piloto-costas": "piloto-detalhe" };
+
+async function aplicar(destinoDe, comSobra = false) {
   const alvo = fotos.filter((f) => marcadas.has(f.id));
+  // Confiança alta primeiro: é ela que fica com a vaga de Piloto frente.
+  const peso = { alta: 0, media: 1, baixa: 2 };
+  if (comSobra) alvo.sort((a, b) => (peso[a.sugestao_confianca] ?? 3) - (peso[b.sugestao_confianca] ?? 3));
   const falhas = [];
-  let ok = 0;
+  let ok = 0, sobra = 0;
   btnAplicar.disabled = btnAceitar.disabled = true;
   for (const f of alvo) {
     const papel = destinoDe(f);
     if (!papel || papel === f.papel) continue;
-    try { await api(`/api/fotos/${f.id}/papel`, { method: "PUT", json: { papel } }); ok++; marcadas.delete(f.id); f.papel = papel; }
-    catch (e) { falhas.push({ f, papel, msg: e.status === 409 ? `${nomePapel[papel]} já está cheio nesta referência` : e.message }); }
+    try { f.papel = await trocar(f, papel, comSobra); ok++; marcadas.delete(f.id); if (f.papel !== papel) sobra++; }
+    catch (e) { falhas.push({ f, papel, msg: e.status === 409 ? `${nomePapel[e.papel || papel]} já está cheio nesta referência` : e.message }); }
   }
   fotos = fotos.filter((f) => f.papel === selPapel.value);
   // Erros agrupados pelo motivo (um lote grande dava uma linha por foto).
@@ -140,8 +147,21 @@ async function aplicar(destinoDe) {
   erros.replaceChildren(...Object.entries(grupos).map(([msg, xs]) => h("li", {},
     h("details", {}, h("summary", {}, `${xs.length} foto(s): ${msg}`),
       h("span", { class: "pequeno" }, xs.map((x) => `${x.f.cod_produto} (${x.f.nome})`).join(", "))))));
-  toast(`${ok} foto(s) reclassificada(s)${falhas.length ? `, ${falhas.length} ficaram onde estavam` : ""}.`);
+  toast(`${ok} foto(s) reclassificada(s)${sobra ? ` (${sobra} em ${nomePapel["piloto-detalhe"]}, frente ou costas já ocupada)` : ""}${falhas.length ? `, ${falhas.length} ficaram onde estavam` : ""}.`);
   desenhar();
+}
+
+async function trocar(f, papel, comSobra) {
+  try {
+    await api(`/api/fotos/${f.id}/papel`, { method: "PUT", json: { papel } });
+    return papel;
+  } catch (e) {
+    const alt = comSobra && e.status === 409 && SOBRA[papel];
+    if (!alt) throw e;
+    try { await api(`/api/fotos/${f.id}/papel`, { method: "PUT", json: { papel: alt } }); }
+    catch (e2) { e2.papel = alt; throw e2; }
+    return alt;
+  }
 }
 
 iniciar();
