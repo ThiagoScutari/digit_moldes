@@ -4,6 +4,8 @@
 > Plano aprovado em 09/12/2026; workflow e mockups aprovados pelo Thiago em 09/12/2026.
 > Sprint 3 (permissões por perfil, navegação, Meu trabalho, usuários) aprovada em 09/12/2026.
 > Sprint 2 (tipo e marca, dificuldade, etapas, quadro, relatórios, cadastros) aprovada em 09/12/2026.
+> Ajustes de 10/12/2026 (Relatório Geral, Fotos completa por painéis, painéis e papel por foto,
+> selos editáveis no detalhe, quadros no modal da miniatura) pedidos pelo Thiago.
 
 ## Objetivo
 
@@ -86,11 +88,29 @@ acervo que não deu para identificar. No detalhe aparece só quando tem foto.
 6. **Concluir:** só com todas as obrigatórias; a referência passa a `completa`.
    Enviar ou apagar foto depois disso volta o status para `em_andamento` se
    faltar obrigatória.
+   **Completa por painéis** (decisão do Thiago, 10/12/2026): referência com os
+   painéis informados e pelo menos uma foto da piloto (frente, costas ou detalhe)
+   fica `completa` mesmo sem concluir no celular. O app confere ao enviar, apagar
+   ou mudar o papel de uma foto, ao gravar os painéis e ao iniciar (referências
+   que já existiam). Só volta a `em_andamento` quando falta obrigatória **e** a
+   regra dos painéis deixa de valer. Não mexe nas etapas.
 7. **Lista (computador):** busca por codProduto (parcial), filtro por status,
    seleção múltipla, campo para colar uma lista de códigos. Cada linha mostra a
    miniatura da Piloto frente (sem ela, uma caixa "sem foto") e uma coluna com os
    painéis da referência.
 8. **Detalhe:** fotos agrupadas por papel, download de cada uma, ZIP da referência.
+   - Cada foto tem um seletor de **papel** (Piloto frente, Piloto costas, Piloto
+     detalhe, Tag frente, Tag verso, Ficha técnica, Quadro de moldes, A classificar).
+     Trocar respeita o máximo do papel de destino (cheio: erro 409, troque a outra
+     antes); a foto vai para o fim do papel novo. Papel de piloto numa referência
+     sem piloto passa a referência para "com piloto".
+   - Cada foto do Quadro de moldes tem um campo **painéis** (quantos painéis estão
+     naquele quadro). A soma das fotos com número vira os painéis da referência e
+     refaz a classificação (correção à mão e "modelagem complexa" continuam valendo).
+     Foto que sai do Quadro de moldes perde o número.
+   - No topo, os selos são editáveis: **Fotos** (Em andamento ou Completa, à mão,
+     por quem tem `referencias`), **Etapa** (abre "Mover etapa", só para quem tem
+     `quadro_mover`) e Classificação (já era).
 9. **Download em massa:** ZIP com uma pasta por codProduto.
 
 10. **Início e navegação:** o endereço raiz abre o Início do perfil. Quem só
@@ -119,7 +139,8 @@ acervo que não deu para identificar. No detalhe aparece só quando tem foto.
     pode corrigir o resultado à mão; o app guarda quem e quando. A classificação
     aparece numa coluna da lista de referências e no topo do detalhe; "Editar"
     abre um modal com painéis, marcação e dificuldade. Os painéis também podem
-    ser digitados no celular, no passo Quadro de moldes.
+    ser digitados no celular, no passo Quadro de moldes, ou por foto do quadro no
+   detalhe (item 8).
 15. **Etapas:** cada referência passa pelas etapas da tabela "Etapas", na ordem.
     Toda mudança grava data e hora (servidor, UTC; exibidas em horário de
     Brasília) e vai para o histórico com quem fez.
@@ -135,7 +156,8 @@ acervo que não deu para identificar. No detalhe aparece só quando tem foto.
 19. **Cadastros (só administrador):** tipos de peça, marcas, pessoas (internas e
     externas) e limites de painéis.
 20. **Reclassificar pela miniatura:** na lista, clicar na miniatura abre um modal
-    com as fotos da piloto (frente, costas, detalhes) e da ficha técnica; cada foto
+    com as fotos da piloto (frente, costas, detalhes) e da ficha técnica, e no meio as
+   fotos do Quadro de moldes com o campo de painéis de cada uma (item 8); cada foto
     abre ampliada (original, ajustada à tela; clique alterna para 100%; setas
     passam as fotos; Esc fecha). No mesmo modal: painéis, Classificação (mesmas
     regras do item 14) e Etapa. Trocar a etapa segue as regras de "Etapas" e pede
@@ -243,6 +265,7 @@ partir da planilha `Modelagens_OPEN-ISY.xlsx` e da pasta `moldes_e_imagens`
 | `recebidas` | Recebidas por data | Recebidas da AMC no período |
 | `tempo-etapa` | Tempo por etapa | Tempo médio (dias) de cada etapa por responsável, nas concluídas no período |
 | `ciclo-amc` | Do recebimento à entrega | Dias do Recebido AMC até a Entrega AMC de cada referência entregue no período, com a média |
+| `geral` | Relatório Geral | Todas as referências: codProduto, tipo, marca, etapa, classificação, painéis, fotos, quantidade de fotos, tamanho, atualizado e faturamento (data e NF) |
 
 O `.xlsx` tem os filtros e a data de geração no cabeçalho e uma linha por
 registro; o `.pdf` tem título, período, filtros e data e hora de geração.

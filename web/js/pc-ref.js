@@ -1,12 +1,13 @@
-import { api, h, mb, dataCurta, etiquetaStatus, etiquetaEtapa, icone } from "./comum.js";
+import { api, h, mb, dataCurta, etiquetaStatus, etiquetaEtapa, icone, toast } from "./comum.js";
 import * as nav from "./nav.js";
-import { cartaoEtapas } from "./etapas-ui.js";
+import { cartaoEtapas, mover } from "./etapas-ui.js";
 import { editar, etiquetaDificuldade } from "./classificacao-ui.js";
+import { seletorPapel, campoPaineis, somaPaineis } from "./foto-ui.js";
 
 const conteudo = document.getElementById("conteudo");
 const voltar = conteudo.firstElementChild;
 const cod = new URLSearchParams(location.search).get("cod") || "";
-let me, papeis, definicoes, catalogo;
+let me, papeis, definicoes, catalogo, atualizarTopo = async () => {};
 
 async function iniciar() {
   try { me = await nav.montar({ area: "referencias", atual: "referencias" }); } catch (_) { return; }
@@ -23,16 +24,25 @@ async function desenhar() {
   const porCodigo = Object.fromEntries(papeis.map((p) => [p.codigo, p]));
 
   // "A classificar" (fotos da carga do acervo) não está nos papéis da referência: entra só se tiver foto.
+  // Cada foto: papel editável; no Quadro de moldes, os painéis daquele quadro (spec item 8).
   const comFotos = ref.fotos.some((f) => f.papel === "a-classificar") ? [...ref.papeis, "a-classificar"] : ref.papeis;
+  const somaQuadro = h("span", { class: "pequeno suave", style: "font-weight:400" });
+  const mostrarSoma = () => {
+    const n = somaPaineis(ref.fotos);
+    somaQuadro.textContent = n ? ` · ${n} painéis no total` : " · digite os painéis de cada quadro";
+  };
+  mostrarSoma();
   const grupos = comFotos.map((c) => {
     const p = porCodigo[c], fotos = ref.fotos.filter((f) => f.papel === c);
     if (!fotos.length) return null;
     return h("section", { class: "cartao grupo" },
-      h("h2", {}, `${String(p.ordem).padStart(2, "0")} · ${p.nome}`),
+      h("h2", {}, `${String(p.ordem).padStart(2, "0")} · ${p.nome}`, c === "quadro-moldes" ? somaQuadro : null),
       h("div", { class: "fotos" }, fotos.map((f) => h("figure", { class: f.largura > f.altura ? "largo" : "" },
         h("a", { href: `/api/fotos/${f.id}/original`, "aria-label": `Baixar ${f.nome}` }, h("img", { src: `/api/fotos/${f.id}/miniatura`, alt: f.nome, loading: "lazy" })),
         h("figcaption", {}, h("span", { title: f.nome }, f.nome),
-          h("a", { href: `/api/fotos/${f.id}/original`, "aria-label": `Baixar ${f.nome}`, style: "display:flex" }, icone.baixar()))))));
+          h("a", { href: `/api/fotos/${f.id}/original`, "aria-label": `Baixar ${f.nome}`, style: "display:flex" }, icone.baixar())),
+        h("div", { class: "foto-edicao" }, seletorPapel(f, papeis, desenhar),
+          c === "quadro-moldes" ? campoPaineis(f, async () => { await atualizarTopo(); mostrarSoma(); }) : null)))));
   }).filter(Boolean);
 
   const pulados = ref.papeis.filter((c) => !ref.fotos.some((f) => f.papel === c)).map((c) => porCodigo[c].nome);
@@ -41,30 +51,81 @@ async function desenhar() {
     await api(`/api/referencias/${ref.cod_produto}/observacao`, { method: "PUT", json: { observacao: obs.value } });
     salvar.textContent = "Salvo";
   } }, "Salvar observação");
-  const peca = [ref.tipo_nome, ref.marca_nome].filter(Boolean).join(" · ");
-  const pos = ref.etapas.find((e) => e.codigo === ref.posicao);
+  const topo = h("div", { style: "display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between" });
+  const desenharTopo = () => topo.replaceChildren(...cabecalho(ref, porCodigo));
+  // Depois de gravar painéis de um quadro: só o topo muda (classificação e status), sem redesenhar as fotos.
+  atualizarTopo = async () => { ref = await api(`/api/referencias/${encodeURIComponent(cod)}`); desenharTopo(); };
+  desenharTopo();
 
-  conteudo.replaceChildren(voltar,
-    h("div", { style: "display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between" },
-      h("div", { style: "display:flex;flex-direction:column;gap:6px" },
-        h("div", { style: "display:flex;align-items:center;gap:12px;flex-wrap:wrap" }, h("h1", { style: "font-size:32px" }, ref.cod_produto),
-          etiquetaStatus(ref.status), etiquetaEtapa(pos && pos.nome, pos && pos.status),
-          h("button", { type: "button", class: "classif", "aria-label": "Editar classificação", onclick: async () => {
-            if (await editar(ref.cod_produto, ref.classificacao, catalogo.limites)) desenhar();
-          } }, etiquetaDificuldade(ref.classificacao.dificuldade, ref.classificacao.dificuldade_nome, ref.classificacao.manual),
-            ref.classificacao.paineis ? h("span", { class: "pequeno suave" }, `${ref.classificacao.paineis} painéis`) : null,
-            h("span", { class: "pequeno classif-editar" }, "Editar"))),
-        h("span", { class: "pequeno suave" }, [peca, `${ref.fotos.length} fotos · ${mb(ref.bytes)}`,
-          ref.piloto_definido ? `${ref.tem_piloto ? "com" : "sem"} peça piloto` : "piloto ainda não informada",
-          `atualizada em ${dataCurta(ref.atualizado_em)}`].filter(Boolean).join(" · ")),
-        ref.faltantes.length ? h("span", { class: "erro" }, `Falta: ${ref.faltantes.map((c) => porCodigo[c].nome.toLowerCase()).join(", ")}`) : null),
-      ref.fotos.length ? h("a", { class: "btn btn-pri", style: "height:48px", href: `/api/referencias/${ref.cod_produto}/zip` }, icone.baixar(), `Baixar ZIP (${ref.cod_produto}.zip)`) : null),
+  conteudo.replaceChildren(voltar, topo,
     cartaoEtapas(ref, definicoes, catalogo, me.areas.includes("quadro_mover"), desenhar),
     grupos.length ? h("div", { class: "grupos" }, grupos) : h("p", { class: "suave" }, "Nenhuma foto ainda."),
     h("section", { class: "cartao", style: "display:flex;flex-direction:column;gap:8px" },
       h("h2", {}, "Observação"),
       pulados.length ? h("p", { class: "pequeno suave", style: "margin:0" }, `Sem foto: ${pulados.join(", ")}.`) : null,
       obs, salvar));
+}
+
+// Topo do detalhe: os três selos são editáveis (spec item 8): Fotos, Etapa e Classificação.
+function cabecalho(ref, porCodigo) {
+  const peca = [ref.tipo_nome, ref.marca_nome].filter(Boolean).join(" · ");
+  const pos = ref.etapas.find((e) => e.codigo === ref.posicao);
+  const podeMover = me.areas.includes("quadro_mover");
+  const selo = (rotulo, titulo, filhos, onclick) => h("button", { type: "button", class: "classif", "aria-label": rotulo, title: titulo, onclick },
+    ...filhos, h("span", { class: "pequeno classif-editar" }, "Editar"));
+  return [
+    h("div", { style: "display:flex;flex-direction:column;gap:6px" },
+      h("div", { style: "display:flex;align-items:center;gap:12px;flex-wrap:wrap" }, h("h1", { style: "font-size:32px" }, ref.cod_produto),
+        selo("Editar status das fotos", "Status das fotos", [etiquetaStatus(ref.status)], async () => {
+          if (await editarStatus(ref)) desenhar();
+        }),
+        podeMover
+          ? selo("Mover etapa", "Mover para outra etapa", [etiquetaEtapa(pos && pos.nome, pos && pos.status)], async () => {
+            const destinos = definicoes.filter((d) => d.codigo !== ref.posicao);
+            if (await mover(ref.cod_produto, null, catalogo, pos || {}, destinos)) desenhar();
+          })
+          : etiquetaEtapa(pos && pos.nome, pos && pos.status),
+        selo("Editar classificação", "Classificação", [etiquetaDificuldade(ref.classificacao.dificuldade, ref.classificacao.dificuldade_nome, ref.classificacao.manual),
+          ref.classificacao.paineis ? h("span", { class: "pequeno suave" }, `${ref.classificacao.paineis} painéis`) : null].filter(Boolean), async () => {
+          if (await editar(ref.cod_produto, ref.classificacao, catalogo.limites)) desenhar();
+        })),
+      h("span", { class: "pequeno suave" }, [peca, `${ref.fotos.length} fotos · ${mb(ref.bytes)}`,
+        ref.piloto_definido ? `${ref.tem_piloto ? "com" : "sem"} peça piloto` : "piloto ainda não informada",
+        `atualizada em ${dataCurta(ref.atualizado_em)}`].filter(Boolean).join(" · ")),
+      ref.faltantes.length && ref.status !== "completa" ? h("span", { class: "erro" }, `Falta: ${ref.faltantes.map((c) => porCodigo[c].nome.toLowerCase()).join(", ")}`) : null),
+    ref.fotos.length ? h("a", { class: "btn btn-pri", style: "height:48px", href: `/api/referencias/${ref.cod_produto}/zip` }, icone.baixar(), `Baixar ZIP (${ref.cod_produto}.zip)`) : null,
+  ].filter(Boolean);
+}
+
+// Selo Fotos: Em andamento ou Completa, à mão. Devolve true se gravou.
+function editarStatus(ref) {
+  return new Promise((resolve) => {
+    const opcoes = [["em_andamento", "Em andamento"], ["completa", "Completa"]];
+    const radios = opcoes.map(([v, t]) => h("label", { class: "opcao" },
+      h("input", { type: "radio", name: "st", value: v, checked: ref.status === v }), h("span", {}, t)));
+    const erro = h("p", { class: "erro", hidden: true, role: "alert" });
+    const form = h("form", { class: "dialogo-corpo" }, h("h2", { style: "font-size:19px" }, `Fotos · ${ref.cod_produto}`), ...radios,
+      h("p", { class: "pequeno suave", style: "margin:0;line-height:1.4" },
+        "Fica completa sozinha quando tem os painéis e uma foto da piloto. Aqui você corrige à mão; as etapas não mudam."),
+      erro, h("div", { style: "display:flex;gap:10px;justify-content:flex-end" },
+        h("button", { class: "btn btn-sm", type: "button", onclick: () => fechar(false) }, "Cancelar"),
+        h("button", { class: "btn btn-pri btn-sm", type: "submit" }, "Salvar")));
+    const dlg = h("dialog", { class: "dialogo", "aria-label": `Status das fotos de ${ref.cod_produto}` }, form);
+    function fechar(v) { dlg.close(); dlg.remove(); resolve(v); }
+    dlg.addEventListener("cancel", (e) => { e.preventDefault(); fechar(false); });
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const status = form.querySelector("input[name=st]:checked").value;
+      if (status === ref.status) return fechar(false);
+      try {
+        await api(`/api/referencias/${ref.cod_produto}/status`, { method: "PUT", json: { status } });
+        toast(`Fotos de ${ref.cod_produto}: ${opcoes.find((o) => o[0] === status)[1]}.`);
+        fechar(true);
+      } catch (ex) { erro.hidden = false; erro.textContent = ex.message; }
+    });
+    document.body.append(dlg);
+    dlg.showModal();
+  });
 }
 
 iniciar();

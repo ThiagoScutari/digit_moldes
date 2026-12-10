@@ -21,6 +21,7 @@ RELATORIOS = (
     Relatorio("recebidas", "Recebidas por data", "Recebidas da AMC no período", True, None),
     Relatorio("tempo-etapa", "Tempo por etapa", "Tempo médio de cada etapa por responsável, nas concluídas no período", True, None),
     Relatorio("ciclo-amc", "Do recebimento à entrega", "Dias do Recebido AMC até a Entrega AMC, nas entregues no período", True, None),
+    Relatorio("geral", "Relatório Geral", "Todas as referências, com etapa, classificação, fotos e faturamento", False, None),
 )
 POR_CODIGO = {r.codigo: r for r in RELATORIOS}
 
@@ -64,7 +65,10 @@ def gerar(con, codigo: str, de: str = "", ate: str = "", marca: str = "", tipo: 
     ini, fim = _utc(d0), _utc(d1 + timedelta(days=1))
     tipos, marcas = cadastros.nomes(con)
     pessoas = {r["id"]: r for r in con.execute("SELECT * FROM pessoa")}
-    refs = {r["cod_produto"]: r for r in con.execute("SELECT cod_produto, dificuldade FROM referencia")}
+    refs = {r["cod_produto"]: r for r in con.execute(
+        "SELECT r.cod_produto, r.dificuldade, r.paineis, r.status, r.atualizado_em, COUNT(f.id) AS fotos, "
+        "COALESCE(SUM(f.tamanho_bytes),0) AS bytes FROM referencia r LEFT JOIN foto f ON f.cod_produto = r.cod_produto "
+        "GROUP BY r.cod_produto")}
 
     def passa(cod):
         t, m = cadastros.partes(cod)
@@ -170,6 +174,21 @@ def gerar(con, codigo: str, de: str = "", ate: str = "", marca: str = "", tipo: 
             com_dias = [l[5] for l in linhas if l[5] is not None]
             if com_dias:
                 linhas.append(["Média", "", "", "", "", round(sum(com_dias) / len(com_dias), 1)])
+
+    elif codigo == "geral":
+        colunas = ["codProduto", "Tipo", "Marca", "Etapa", "Classificação", "Painéis", "Fotos", "Qtd. fotos",
+                   "Tamanho (MB)", "Atualizado", "Faturado em", "NF"]
+        for cod, ref in sorted(refs.items(), key=lambda x: x[1]["atualizado_em"] or "", reverse=True):
+            if not passa(cod):
+                continue
+            p = pos.get(cod)
+            fat = linhas_etapa.get(cod, {}).get("faturado")
+            fat = fat if fat is not None and fat["status"] == "concluida" else None
+            linhas.append(ident(cod) + [
+                etapas.POR_CODIGO[p].nome if p else "", classificacao.NOMES.get(ref["dificuldade"], ""), ref["paineis"],
+                "Completa" if ref["status"] == "completa" else "Em andamento", ref["fotos"],
+                round(ref["bytes"] / 1e6, 1) if ref["fotos"] else None, _local(ref["atualizado_em"]),
+                (_local(fat["fim_em"]) or "sem data") if fat else "", (fat["nf"] or "") if fat else ""])
 
     filtros = []
     if rel.usa_periodo:

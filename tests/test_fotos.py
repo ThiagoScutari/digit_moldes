@@ -75,3 +75,62 @@ def test_apagar_obrigatoria_volta_status(app, cli):
     assert cli.delete(f"/api/fotos/{ids['piloto-costas']}").status_code == 200
     assert cli.get("/api/referencias/22202902").json()["status"] == "em_andamento"
     assert any(k.startswith("lixeira/") for k in app.state.storage.objetos)
+
+
+def test_paineis_e_foto_da_piloto_deixam_completa(cli):
+    cli.post("/api/referencias", json={"cod_produto": "22202902", "tem_piloto": True})
+    enviar(cli, "22202902", "piloto-frente")
+    assert cli.get("/api/referencias/22202902").json()["status"] == "em_andamento"
+    r = cli.put("/api/referencias/22202902/classificacao", json={"paineis": 4}).json()
+    assert r["status"] == "completa"
+    r = cli.put("/api/referencias/22202902/classificacao", json={"paineis": None}).json()
+    assert r["status"] == "em_andamento"
+
+
+def test_paineis_sem_foto_da_piloto_nao_completa(cli):
+    cli.post("/api/referencias", json={"cod_produto": "22202902", "tem_piloto": True})
+    enviar(cli, "22202902", "tag-frente")
+    assert cli.put("/api/referencias/22202902/classificacao", json={"paineis": 4}).json()["status"] == "em_andamento"
+    enviar(cli, "22202902", "piloto-costas")
+    assert cli.get("/api/referencias/22202902").json()["status"] == "completa"
+
+
+def test_status_a_mao(app, cli, fran, laura):
+    cli.post("/api/referencias", json={"cod_produto": "22202902", "tem_piloto": True})
+    r = fran.put("/api/referencias/22202902/status", json={"status": "completa"})
+    assert r.status_code == 200 and r.json()["status"] == "completa"
+    assert app.state.con.execute("SELECT concluido_por FROM referencia").fetchone()[0] is not None
+    assert fran.put("/api/referencias/22202902/status", json={"status": "em_andamento"}).json()["status"] == "em_andamento"
+    assert fran.put("/api/referencias/22202902/status", json={"status": "pronta"}).status_code == 422
+    assert laura.put("/api/referencias/22202902/status", json={"status": "completa"}).status_code == 403
+
+
+def test_mudar_papel(cli):
+    cli.post("/api/referencias", json={"cod_produto": "22202902", "tem_piloto": False})
+    a = enviar(cli, "22202902", "ficha-tecnica").json()["id"]
+    b = enviar(cli, "22202902", "ficha-tecnica").json()["id"]
+    r = cli.put(f"/api/fotos/{b}/papel", json={"papel": "tag-frente"})
+    assert r.status_code == 200 and r.json()["nome"] == "22202902_04_tag-frente.jpg"
+    assert cli.put(f"/api/fotos/{a}/papel", json={"papel": "tag-frente"}).status_code == 409
+    assert cli.put(f"/api/fotos/{a}/papel", json={"papel": "nada"}).status_code == 422
+    r = cli.put(f"/api/fotos/{a}/papel", json={"papel": "piloto-frente"})
+    assert r.status_code == 200
+    ref = cli.get("/api/referencias/22202902").json()
+    assert ref["tem_piloto"] and ref["piloto_definido"] and "piloto-frente" in ref["papeis"]
+
+
+def test_paineis_por_foto_do_quadro(cli):
+    cli.post("/api/referencias", json={"cod_produto": "22202902", "tem_piloto": True})
+    q1 = enviar(cli, "22202902", "quadro-moldes").json()["id"]
+    q2 = enviar(cli, "22202902", "quadro-moldes").json()["id"]
+    tag = enviar(cli, "22202902", "tag-frente").json()["id"]
+    assert cli.put(f"/api/fotos/{q1}/paineis", json={"paineis": 3}).json()["paineis"] == 3
+    cli.put(f"/api/fotos/{q2}/paineis", json={"paineis": 4})
+    c = cli.get("/api/referencias/22202902").json()["classificacao"]
+    assert c["paineis"] == 7 and c["dificuldade"] == "medio"
+    assert cli.put(f"/api/fotos/{tag}/paineis", json={"paineis": 2}).status_code == 422
+    assert cli.put(f"/api/fotos/{q1}/paineis", json={"paineis": 0}).status_code == 422
+    cli.put(f"/api/fotos/{q2}/papel", json={"papel": "a-classificar"})
+    assert cli.get("/api/referencias/22202902").json()["classificacao"]["paineis"] == 3
+    assert cli.delete(f"/api/fotos/{q1}").status_code == 200
+    assert cli.get("/api/referencias/22202902").json()["classificacao"]["paineis"] is None

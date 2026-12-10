@@ -38,6 +38,8 @@ def classificar(con, cod: str, paineis: int | None, modelagem_complexa: bool, di
     con.execute("UPDATE referencia SET paineis=?, modelagem_complexa=?, dificuldade=?, dificuldade_manual=?, "
                 "classificado_por=?, classificado_em=? WHERE cod_produto=?",
                 (paineis, int(bool(modelagem_complexa)), final, int(dificuldade is not None), usuario_id, agora(), cod))
+    from app.modules.referencias import service as referencias
+    referencias.recalcular_status(con, cod, usuario_id)
 
 
 def definir_paineis(con, cod: str, paineis: int | None, usuario_id: int) -> None:

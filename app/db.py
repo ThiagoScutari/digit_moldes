@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS foto (
     sha256 TEXT NOT NULL,
     enviado_por INTEGER REFERENCES usuario(id),
     enviado_em TEXT NOT NULL,
+    paineis INTEGER,
     UNIQUE (cod_produto, papel, sequencia),
     UNIQUE (cod_produto, sha256)
 );
@@ -111,6 +112,7 @@ COLUNAS_NOVAS = (
     ("referencia", "dificuldade_manual", "INTEGER NOT NULL DEFAULT 0"),
     ("referencia", "classificado_por", "INTEGER REFERENCES usuario(id)"),
     ("referencia", "classificado_em", "TEXT"),
+    ("foto", "paineis", "INTEGER"),
 )
 
 
@@ -124,6 +126,12 @@ def migrar(con: sqlite3.Connection) -> None:
     con.execute("UPDATE usuario SET perfil='digitalizacao' WHERE perfil IN ('fotografa','consulta')")
     con.execute("UPDATE referencia SET concluido_por=criado_por, concluido_em=atualizado_em "
                 "WHERE status='completa' AND concluido_em IS NULL")
+    # 10/12/2026: painéis + foto da piloto = completa (spec, funcionalidade 6), também nas que já existiam.
+    con.execute(
+        "UPDATE referencia SET status='completa', concluido_por=COALESCE(concluido_por, criado_por), "
+        "concluido_em=COALESCE(concluido_em, atualizado_em) WHERE status='em_andamento' AND paineis IS NOT NULL "
+        "AND EXISTS (SELECT 1 FROM foto f WHERE f.cod_produto = referencia.cod_produto "
+        "AND f.papel IN ('piloto-frente','piloto-costas','piloto-detalhe'))")
     # Sprint 2: cadastros iniciais (só em tabela vazia) e Digitalização das referências que já existiam.
     from app.modules.cadastros.service import semear
     semear(con)

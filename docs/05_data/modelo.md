@@ -55,6 +55,7 @@ SQLite em arquivo (`DB_PATH`, padrão `data/moldes.db`) para metadados; MinIO
 | sha256 | TEXT | |
 | enviado_por | INTEGER | → usuario.id |
 | enviado_em | TEXT | |
+| paineis | INTEGER | só no Quadro de moldes: painéis daquele quadro (a soma vai para referencia.paineis) |
 
 `UNIQUE (cod_produto, papel, sequencia)` e `UNIQUE (cod_produto, sha256)`.
 

@@ -28,6 +28,10 @@ class Classificacao(BaseModel):
     dificuldade: str | None = None  # vazio = automática
 
 
+class Status(BaseModel):
+    status: str
+
+
 class Paineis(BaseModel):
     paineis: int | None = None
 
@@ -141,6 +145,18 @@ def classificar(cod: str, dados: Classificacao, request: Request, u=Depends(exig
     try:
         classificacao.classificar(con, c, dados.paineis, dados.modelagem_complexa, dados.dificuldade or None, u["id"])
     except classificacao.Recusada as e:
+        raise HTTPException(422, str(e))
+    return detalhe(con, c)
+
+
+@router.put("/referencias/{cod}/status")
+def mudar_status(cod: str, dados: Status, request: Request, u=Depends(exige("referencias"))):
+    con = _con(request)
+    c = _cod(cod)
+    _existe(con, c)
+    try:
+        service.definir_status(con, c, dados.status, u["id"])
+    except ValueError as e:
         raise HTTPException(422, str(e))
     return detalhe(con, c)
 

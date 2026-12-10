@@ -143,3 +143,27 @@ dos relatórios por período até alguém completar. Código de 7 dígitos (3124
 3124847) não entra (ADR-005). As fotos do acervo que o nome do arquivo não
 identifica entram no papel `a-classificar`, que fica fora do passo a passo do
 celular; classificar uma a uma pela tela fica para depois.
+
+
+## ADR-008
+### Fotos "completa" também por painéis e foto da piloto
+
+**Status:** Aceito em 10/12/2026 (pedido do Thiago).
+
+**Contexto.** As referências do acervo e as revistas no computador têm painéis e
+foto da peça, mas nunca passaram pelo "Concluir" do celular, então a coluna
+Fotos mostrava quase tudo "Em andamento".
+
+**Decisão.** `status` continua gravado em `referencia`, e passa a `completa`
+também quando há painéis e uma foto da piloto (frente, costas ou detalhe). O app
+confere ao enviar, apagar ou trocar o papel de uma foto, ao gravar os painéis e no
+boot (`migrar`). O selo Fotos do detalhe pode ser corrigido à mão. Nada disso
+mexe nas etapas. Os painéis podem vir por foto do quadro (coluna nova
+`foto.paineis`, ADR-004); a soma vira `referencia.paineis`.
+
+**Alternativas descartadas.** Calcular o status na leitura: o Meu trabalho e os
+filtros leem a coluna; mudar todos os leitores era maior que o ganho.
+
+**Consequências.** Quem fez a mudança que completou fica como `concluido_por`; nas
+completadas no boot, quem criou a referência. Uma referência pode estar completa
+faltando tag ou ficha.
