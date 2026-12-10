@@ -6,6 +6,7 @@
 > Sprint 2 (tipo e marca, dificuldade, etapas, quadro, relatórios, cadastros) aprovada em 09/12/2026.
 > Ajustes de 10/12/2026 (Relatório Geral, Fotos completa por painéis, painéis e papel por foto,
 > selos editáveis no detalhe, quadros no modal da miniatura) pedidos pelo Thiago.
+> Sugestão de papel por IA e grade "Classificar fotos" aprovadas pelo Thiago em 10/12/2026.
 
 ## Objetivo
 
@@ -164,6 +165,21 @@ acervo que não deu para identificar. No detalhe aparece só quando tem foto.
     responsável e NF como no Quadro; só quem tem a área `quadro_mover` troca, os
     outros veem a etapa sem poder mudar. Salvar atualiza a linha da lista sem
     recarregar a página.
+
+21. **Sugestão de papel por IA** (decisão do Thiago, 10/12/2026; ADR-009): o
+    administrador pede ao app que olhe uma foto e sugira o papel. O app manda só a
+    **miniatura** (400 px, sem EXIF; o original nunca sai do servidor) ao modelo
+    Claude Haiku 5.5 da Anthropic, que responde um papel da tabela (ou "não sei") e a
+    confiança (alta, média, baixa). A sugestão fica gravada na foto; **nada muda de
+    papel sozinho**. Sem a chave `ANTHROPIC_API_KEY`, a sugestão fica desligada
+    (503) e o resto do app funciona igual.
+22. **Classificar fotos** (tela `/classificar/`, área `referencias`): grade de
+    miniaturas de um papel (padrão "A classificar"), com o codProduto, a sugestão
+    e a confiança. Marcar várias e aplicar um papel; "Aceitar sugestões" aplica a
+    sugestão nas marcadas que têm uma (ou em todas as de confiança alta). Cada
+    troca segue as regras do item 8 (máximo do papel; cheio fica listado como
+    erro, sem parar as outras). "Sugerir com IA" (só administrador) roda nas
+    fotos da tela que ainda não têm sugestão, mostrando o progresso.
 
 ## Etapas
 

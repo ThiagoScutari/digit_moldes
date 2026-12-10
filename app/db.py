@@ -47,6 +47,9 @@ CREATE TABLE IF NOT EXISTS foto (
     enviado_por INTEGER REFERENCES usuario(id),
     enviado_em TEXT NOT NULL,
     paineis INTEGER,
+    papel_sugerido TEXT,
+    sugestao_confianca TEXT,
+    sugerido_em TEXT,
     UNIQUE (cod_produto, papel, sequencia),
     UNIQUE (cod_produto, sha256)
 );
@@ -113,6 +116,9 @@ COLUNAS_NOVAS = (
     ("referencia", "classificado_por", "INTEGER REFERENCES usuario(id)"),
     ("referencia", "classificado_em", "TEXT"),
     ("foto", "paineis", "INTEGER"),
+    ("foto", "papel_sugerido", "TEXT"),
+    ("foto", "sugestao_confianca", "TEXT"),
+    ("foto", "sugerido_em", "TEXT"),
 )
 
 

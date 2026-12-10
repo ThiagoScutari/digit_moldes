@@ -167,3 +167,27 @@ filtros leem a coluna; mudar todos os leitores era maior que o ganho.
 **Consequências.** Quem fez a mudança que completou fica como `concluido_por`; nas
 completadas no boot, quem criou a referência. Uma referência pode estar completa
 faltando tag ou ficha.
+
+
+## ADR-009
+### Sugestão de papel com o Claude Haiku 5.5, pela miniatura
+
+**Status:** Aceito em 10/12/2026 (Thiago: "Vamos fazer").
+
+**Contexto.** A carga do acervo deixou 410 fotos em "A classificar" (o nome do
+arquivo não dizia o que eram). Classificar uma a uma é lento.
+
+**Decisão.** O app pede ao modelo `claude-haiku-5-5` (API da Anthropic) o papel de
+cada foto, mandando só a miniatura de 400 px (sem EXIF), com saída estruturada
+(papel da tabela ou "não sei", e confiança). A sugestão é gravada na foto
+(`papel_sugerido`, `sugestao_confianca`, `sugerido_em`) e só vira papel quando
+alguém aceita na grade `/classificar/`. Uma foto por chamada, disparada pela
+tela (o progresso aparece sem fila no servidor). Só o administrador dispara.
+
+**Alternativas descartadas.** Modelo de visão na VPS (CLIP): imagem Docker maior,
+CPU alta, acerto menor sem ajuste. Classificador próprio: poucos exemplos (5
+costas, 12 fichas). Mudar o papel direto pela IA: erro silencioso no acervo.
+
+**Consequências.** As miniaturas saem do servidor para a Anthropic. Custo
+estimado abaixo de US$ 0,001 por foto. Sem a chave o app segue igual, sem o
+botão funcionar (503).

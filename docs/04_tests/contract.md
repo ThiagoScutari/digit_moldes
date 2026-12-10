@@ -51,6 +51,14 @@ São 16 tipos e 2 marcas iniciais.
 - Painéis por foto do quadro: a soma vira os painéis da referência e a
   classificação; foto fora do quadro: 422; sair do quadro apaga o número.
 
+## Sugestão por IA
+
+- Sem `ANTHROPIC_API_KEY`: sugerir responde 503 e nada é gravado.
+- Sugerir grava `papel_sugerido` e a confiança, sem mudar o papel da foto.
+- O modelo recebe a miniatura, nunca o original.
+- Resposta recusada ou fora da tabela vira `a-classificar` com confiança baixa.
+- Sugerir exige `cadastros`; listar fotos por papel exige `referencias`.
+
 ## Download
 
 - ZIP de uma referência contém exatamente os nomes da spec, na raiz.

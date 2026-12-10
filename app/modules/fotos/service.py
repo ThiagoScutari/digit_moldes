@@ -90,6 +90,7 @@ def descrever(con, foto_id: int) -> dict:
         "id": f["id"], "papel": f["papel"], "sequencia": f["sequencia"],
         "tamanho_bytes": f["tamanho_bytes"], "largura": f["largura"], "altura": f["altura"],
         "enviado_em": f["enviado_em"], "paineis": f["paineis"],
+        "papel_sugerido": f["papel_sugerido"], "sugestao_confianca": f["sugestao_confianca"],
         "nome": nome_arquivo(f["cod_produto"], f["papel"], f["sequencia"], _extensao(f["objeto"])),
     }
 
