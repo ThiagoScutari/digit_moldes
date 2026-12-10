@@ -6,7 +6,7 @@ moldes, e baixar tudo em ZIP. Leia `docs/01_object/spec.md` antes de mexer.
 ## Estado real do repositório
 
 - Remoto: github.com/ThiagoScutari/digit_moldes. No ar em https://digitmolde.thiagoscutari.com.br (09/12/2026).
-- Testes: `pytest` (138 testes). Armazenamento nos testes é `MemoriaStorage`;
+- Testes: `pytest` (139 testes). Armazenamento nos testes é `MemoriaStorage`;
   **o MinIO real ainda não foi exercitado** (nenhum MinIO disponível no primeiro ciclo).
 - Telas conferidas de ponta a ponta com Chrome headless, não em celular real.
 

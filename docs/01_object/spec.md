@@ -97,7 +97,8 @@ acervo que não deu para identificar. No detalhe aparece só quando tem foto.
    regra dos painéis deixa de valer. Não mexe nas etapas.
 7. **Lista (computador):** busca por codProduto (parcial), filtro por status,
    seleção múltipla, campo para colar uma lista de códigos. Cada linha mostra a
-   miniatura da Piloto frente (sem ela, uma caixa "sem foto") e uma coluna com os
+   miniatura da Piloto frente (sem ela, a primeira página da Ficha técnica;
+   sem nenhuma das duas, uma caixa "sem foto"; decisão do Thiago, 10/12/2026) e uma coluna com os
    painéis da referência.
 8. **Detalhe:** fotos agrupadas por papel, download de cada uma, ZIP da referência.
    - Cada foto tem um seletor de **papel** (Piloto frente, Piloto costas, Piloto
