@@ -3,6 +3,7 @@ import * as nav from "./nav.js";
 import { cartaoEtapas, mover } from "./etapas-ui.js";
 import { editar, etiquetaDificuldade } from "./classificacao-ui.js";
 import { seletorPapel, campoPaineis, somaPaineis } from "./foto-ui.js";
+import { excluir } from "./excluir-ui.js";
 import { ampliar } from "./ref-modal.js";
 
 const conteudo = document.getElementById("conteudo");
@@ -68,7 +69,14 @@ async function desenhar() {
     h("section", { class: "cartao", style: "display:flex;flex-direction:column;gap:8px" },
       h("h2", {}, "Observação"),
       pulados.length ? h("p", { class: "pequeno suave", style: "margin:0" }, `Sem foto: ${pulados.join(", ")}.`) : null,
-      obs, salvar));
+      obs, salvar),
+    me.areas.includes("excluir_referencias")
+      ? h("section", { class: "cartao", style: "display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between" },
+        h("span", { class: "pequeno suave" }, "Código criado por engano ou repetido? Excluir apaga a referência, as fotos e as etapas."),
+        h("button", { class: "btn btn-perigo btn-sm", type: "button", onclick: async () => {
+          if ((await excluir([{ cod_produto: ref.cod_produto, fotos: ref.fotos.length, bytes: ref.bytes }])).length) location.href = "/pc/";
+        } }, "Excluir referência"))
+      : null);
 }
 
 // Topo do detalhe: os três selos são editáveis (spec item 8): Fotos, Etapa e Classificação.

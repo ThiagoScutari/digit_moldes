@@ -143,6 +143,24 @@ def concluir(con, cod: str, usuario) -> list[str]:
     return falta
 
 
+def excluir(con, storage, cod: str) -> list[str]:
+    """Apaga a referência e tudo dela no banco (fotos, etapas, histórico); os arquivos vão para `lixeira/`
+    no armazenamento (spec, funcionalidade 23). Primeiro o banco, depois os arquivos: se um arquivo faltar,
+    a referência some do mesmo jeito e o problema volta na lista. Devolve as chaves que não deu para mover."""
+    obter(con, cod)
+    chaves = [k for f in con.execute("SELECT objeto, miniatura FROM foto WHERE cod_produto=?", (cod,))
+              for k in (f["objeto"], f["miniatura"])]
+    for tabela in ("foto", "etapa_referencia", "etapa_historico", "referencia"):
+        con.execute(f"DELETE FROM {tabela} WHERE cod_produto=?", (cod,))
+    falhas = []
+    for k in chaves:
+        try:
+            storage.mover(k, f"lixeira/{k}")
+        except Exception:
+            falhas.append(k)
+    return falhas
+
+
 def definir_observacao(con, cod: str, texto: str) -> None:
     obter(con, cod)
     con.execute("UPDATE referencia SET observacao=?, atualizado_em=? WHERE cod_produto=?", (texto, agora(), cod))

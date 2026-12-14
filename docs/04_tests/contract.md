@@ -69,13 +69,21 @@ São 16 tipos e 2 marcas iniciais.
 ## Acesso
 
 - Sem login: 401 em toda rota `/api/` exceto `/api/login`, `/api/logout` e `/api/health`.
-- São 3 perfis e 8 áreas; a matriz da spec é a de `app/modules/usuarios/permissoes.py`.
+- São 3 perfis e 9 áreas; a matriz da spec é a de `app/modules/usuarios/permissoes.py`.
 - Cada rota protegida por área responde 403 a todo perfil sem a área e não responde
   403 a quem tem (teste percorre a matriz inteira).
 - `digitalizacao` cria referência, envia foto e abre a referência pelo código, mas
   recebe 403 na lista, nos ZIPs e em usuários.
 - `/api/me` devolve as áreas do perfil e o Início (`/m/` para `digitalizacao`,
   `/inicio/` para os outros).
+
+## Excluir referência
+
+- Excluir apaga a referência, as fotos, as etapas e o histórico; a referência some
+  da lista e o detalhe responde 404.
+- Os originais e as miniaturas vão para `lixeira/<chave>`, byte a byte.
+- Só `admin` exclui: os outros perfis recebem 403 e nada muda.
+- Código inexistente: 404. Código inválido: 422.
 
 ## Usuários
 

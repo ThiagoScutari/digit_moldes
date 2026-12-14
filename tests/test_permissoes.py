@@ -28,7 +28,7 @@ def _rotas_protegidas(app):
 
 def test_matriz_espelha_a_spec():
     assert set(PERMISSOES) == set(PERFIS_LOGIN)
-    assert len(AREAS) == 8
+    assert len(AREAS) == 9
     for perfil, lista in PERMISSOES.items():
         assert set(lista) <= set(AREAS), perfil
 
