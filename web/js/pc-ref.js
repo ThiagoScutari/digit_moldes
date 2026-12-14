@@ -3,6 +3,7 @@ import * as nav from "./nav.js";
 import { cartaoEtapas, mover } from "./etapas-ui.js";
 import { editar, etiquetaDificuldade } from "./classificacao-ui.js";
 import { seletorPapel, campoPaineis, somaPaineis } from "./foto-ui.js";
+import { ampliar } from "./ref-modal.js";
 
 const conteudo = document.getElementById("conteudo");
 const voltar = conteudo.firstElementChild;
@@ -32,13 +33,17 @@ async function desenhar() {
     somaQuadro.textContent = n ? ` · ${n} painéis no total` : " · digite os painéis de cada quadro";
   };
   mostrarSoma();
+  // Clicar na foto amplia (setas passam por todas, na ordem da tela); baixar só pelo ícone.
+  const emOrdem = comFotos.flatMap((c) => ref.fotos.filter((f) => f.papel === c));
+  const nomePapel = Object.fromEntries(Object.values(porCodigo).map((p) => [p.codigo, p.nome]));
   const grupos = comFotos.map((c) => {
     const p = porCodigo[c], fotos = ref.fotos.filter((f) => f.papel === c);
     if (!fotos.length) return null;
     return h("section", { class: "cartao grupo" },
       h("h2", {}, `${String(p.ordem).padStart(2, "0")} · ${p.nome}`, c === "quadro-moldes" ? somaQuadro : null),
       h("div", { class: "fotos" }, fotos.map((f) => h("figure", { class: f.largura > f.altura ? "largo" : "" },
-        h("a", { href: `/api/fotos/${f.id}/original`, "aria-label": `Baixar ${f.nome}` }, h("img", { src: `/api/fotos/${f.id}/miniatura`, alt: f.nome, loading: "lazy" })),
+        h("button", { type: "button", class: "foto-ampliar", "aria-label": `Ampliar ${f.nome}`, onclick: () => ampliar(emOrdem, emOrdem.indexOf(f), nomePapel) },
+          h("img", { src: `/api/fotos/${f.id}/miniatura`, alt: f.nome, loading: "lazy" })),
         h("figcaption", {}, h("span", { title: f.nome }, f.nome),
           h("a", { href: `/api/fotos/${f.id}/original`, "aria-label": `Baixar ${f.nome}`, style: "display:flex" }, icone.baixar())),
         h("div", { class: "foto-edicao" }, seletorPapel(f, papeis, desenhar),

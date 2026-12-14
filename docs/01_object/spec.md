@@ -100,7 +100,8 @@ acervo que não deu para identificar. No detalhe aparece só quando tem foto.
    miniatura da Piloto frente (sem ela, a primeira página da Ficha técnica;
    sem nenhuma das duas, uma caixa "sem foto"; decisão do Thiago, 10/12/2026) e uma coluna com os
    painéis da referência.
-8. **Detalhe:** fotos agrupadas por papel, download de cada uma, ZIP da referência.
+8. **Detalhe:** fotos agrupadas por papel, inteiras (sem corte). Clicar na foto amplia
+   (setas passam pelas outras); o ícone de download baixa o original. ZIP da referência.
    - Cada foto tem um seletor de **papel** (Piloto frente, Piloto costas, Piloto
      detalhe, Tag frente, Tag verso, Ficha técnica, Quadro de moldes, A classificar).
      Trocar respeita o máximo do papel de destino (cheio: erro 409, troque a outra
