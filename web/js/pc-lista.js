@@ -2,6 +2,7 @@ import { api, h, mb, dataCurta, etiquetaStatus, etiquetaEtapa, icone } from "./c
 import * as nav from "./nav.js";
 import { editar, etiquetaDificuldade } from "./classificacao-ui.js";
 import { abrir as abrirModal, camposDaLinha } from "./ref-modal.js";
+import { excluir } from "./excluir-ui.js";
 
 const $ = (id) => document.getElementById(id);
 let todas = [], visiveis = [], catalogo, ctxModal;
@@ -12,6 +13,7 @@ async function iniciar() {
   try { me = await nav.montar({ area: "referencias", atual: "referencias" }); } catch (_) { return; }
   const [cat, etapas, papeis] = await Promise.all([api("/api/catalogo"), api("/api/etapas"), api("/api/papeis")]);
   catalogo = cat;
+  $("excluir-sel").hidden = !me.areas.includes("excluir_referencias");
   ctxModal = { papeis, definicoes: etapas, catalogo: cat, podeMover: me.areas.includes("quadro_mover") };
   const opcoes = (sel, lista) => sel.append(...lista.map(([v, t]) => h("option", { value: v }, t)));
   opcoes($("f-etapa"), etapas.map((e) => [e.codigo, e.nome]));
@@ -97,6 +99,14 @@ $("busca").addEventListener("input", () => { clearTimeout(t); t = setTimeout(car
 for (const id of ["status", "f-etapa", "f-tipo", "f-marca", "f-dif"]) $(id).addEventListener("change", carregar);
 $("periodo").addEventListener("change", desenhar);
 $("todas").addEventListener("change", (e) => { visiveis.forEach((r) => (e.target.checked ? selecionadas.add(r.cod_produto) : selecionadas.delete(r.cod_produto))); desenhar(); });
+$("excluir-sel").addEventListener("click", async () => {
+  // Códigos selecionados fora da lista carregada também vão (vieram do "Colar lista").
+  const porCod = Object.fromEntries(todas.map((r) => [r.cod_produto, r]));
+  const feitos = await excluir([...selecionadas].map((c) => porCod[c] || { cod_produto: c }));
+  if (!feitos.length) return;
+  feitos.forEach((c) => selecionadas.delete(c));
+  await carregar();
+});
 $("limpar").addEventListener("click", () => { selecionadas.clear(); desenhar(); });
 $("colar").addEventListener("click", () => { $("colagem").hidden = !$("colagem").hidden; $("lista-cod").focus(); });
 $("selecionar").addEventListener("click", async () => {

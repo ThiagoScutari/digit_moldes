@@ -147,4 +147,5 @@ Na primeira subida da Sprint 3: perfis `fotografa` e `consulta` viram
 
 - Original: `<codProduto>/<papel>/<sequencia>_<sha256[:12]>.jpg`
 - Miniatura: `<codProduto>/thumbs/<papel>_<sequencia>_<sha256[:12]>.jpg`
-- Apagada: movida para `lixeira/<chave original>`.
+- Apagada: movida para `lixeira/<chave original>` (foto apagada ou referência
+  excluída; na referência vão o original e a miniatura).

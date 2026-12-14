@@ -185,6 +185,15 @@ acervo que não deu para identificar. No detalhe aparece só quando tem foto.
     "Aplicar este papel" não faz essa troca: leva todas para o papel escolhido. "Sugerir com IA" (só administrador) roda nas
     fotos da tela que ainda não têm sugestão, mostrando o progresso.
 
+23. **Excluir referência** (só administrador, área `excluir_referencias`; pedido do
+    Thiago, 14/12/2026): para códigos criados por engano ou repetidos. Na lista,
+    marcar uma ou várias e "Excluir"; no detalhe, botão "Excluir referência". A
+    janela de confirmação mostra os códigos, as fotos e o tamanho e pede para
+    digitar `EXCLUIR`. Some do banco a referência, as fotos, as etapas e o
+    histórico; os arquivos (original e miniatura) vão para `lixeira/` no MinIO,
+    de onde dá para recuperar à mão. Não há desfazer pela tela. Código que não
+    existe: 404.
+
 ## Etapas
 
 | Ordem | Código | Nome | Responsável | Pode pular |
@@ -302,6 +311,7 @@ registro; o `.pdf` tem título, período, filtros e data e hora de geração.
 | `relatorios` | não | sim | sim |
 | `usuarios` | não | não | sim |
 | `cadastros` | não | não | sim |
+| `excluir_referencias` | não | não | sim |
 
 - `digitalizacao` (Laura): Início é a própria "Nova digitalização".
 - `digitalizacao_relatorios` (Fran) e `admin` (Thiago, Debora): Início com cartões.
@@ -309,6 +319,7 @@ registro; o `.pdf` tem título, período, filtros e data e hora de geração.
   referência pelo codProduto para continuar, ver as miniaturas dela.
 - `referencias`: lista, detalhe, observação, download de foto e ZIPs.
 - `referencias` também classifica a dificuldade.
+- `excluir_referencias`: excluir referências (funcionalidade 23).
 - `quadro_ver`: ver o quadro e as etapas; `quadro_mover`: mover, concluir e
   registrar recebimento.
 - A permissão vale no servidor: rota fora do perfil responde 403.

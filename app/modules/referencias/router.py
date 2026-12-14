@@ -173,6 +173,15 @@ def paineis(cod: str, dados: Paineis, request: Request, u=Depends(exige("digital
     return detalhe(con, c)
 
 
+@router.delete("/referencias/{cod}")
+def excluir(cod: str, request: Request, _=Depends(exige("excluir_referencias"))):
+    con = _con(request)
+    c = _cod(cod)
+    _existe(con, c)
+    falhas = service.excluir(con, request.app.state.storage, c)
+    return {"ok": True, "cod_produto": c, "arquivos_nao_movidos": falhas}
+
+
 @router.get("/meu-trabalho")
 def meu_trabalho(request: Request, de: str = "", ate: str = "", situacao: str = "todas", q: str = "",
                  u=Depends(exige("meu_trabalho"))):
