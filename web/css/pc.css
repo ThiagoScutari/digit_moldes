@@ -18,7 +18,8 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--azul)}
 .grupo{display:flex;flex-direction:column;gap:12px}
 .fotos{display:flex;flex-wrap:wrap;gap:14px}
 figure{margin:0;width:150px;display:flex;flex-direction:column;gap:6px}
-figure img{width:150px;height:200px;object-fit:cover;border-radius:8px;background:#ecebe6}
+figure img{width:150px;height:200px;object-fit:contain;border-radius:8px;background:#ecebe6;display:block}
+.foto-ampliar{padding:0;border:0;background:none;cursor:zoom-in;border-radius:8px}
 figure.largo{width:260px}figure.largo img{width:260px;height:146px}
 figcaption{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;color:var(--suave)}
 figcaption span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
