@@ -104,9 +104,14 @@ def listar(con, cod: str) -> list[dict]:
 
 
 def apagar(con, storage, foto_id: int) -> None:
+    """Tira a foto da referência; o original e a miniatura vão para `lixeira/` (spec, item 8)."""
     f = obter(con, foto_id)
-    storage.mover(f["objeto"], f"lixeira/{f['objeto']}")
     con.execute("DELETE FROM foto WHERE id=?", (foto_id,))
+    for k in (f["objeto"], f["miniatura"]):
+        try:
+            storage.mover(k, f"lixeira/{k}")
+        except Exception:  # arquivo já sumido: a foto sai do banco do mesmo jeito
+            pass
     if f["papel"] == QUADRO and f["paineis"] is not None:
         _somar_paineis(con, f["cod_produto"], f["enviado_por"])
     referencias.tocar(con, f["cod_produto"])

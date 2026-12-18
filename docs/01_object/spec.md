@@ -102,6 +102,9 @@ acervo que não deu para identificar. No detalhe aparece só quando tem foto.
    painéis da referência.
 8. **Detalhe:** fotos agrupadas por papel, inteiras (sem corte). Clicar na foto amplia
    (setas passam pelas outras); o ícone de download baixa o original. ZIP da referência.
+   - Quem tem `digitalizar` vê, ao lado do download, o ícone de **apagar** a foto
+     (foto duplicada ou errada). Pede confirmação; o original e a miniatura vão para
+     `lixeira/` no armazenamento e o status, os painéis e a capa são refeitos.
    - Cada foto tem um seletor de **papel** (Piloto frente, Piloto costas, Piloto
      detalhe, Tag frente, Tag verso, Ficha técnica, Quadro de moldes, A classificar).
      Trocar respeita o máximo do papel de destino (cheio: erro 409, troque a outra
