@@ -222,6 +222,99 @@ def receber(con, texto: str, usuario_id: int) -> dict:
     return {"novas": novas, "existentes": existentes, "invalidos": invalidos}
 
 
+# --- Em lote (spec: "Em lote") ---------------------------------------------
+LOTE_DESTINOS = ("entregue", "faturado")
+_HORA = re.compile(r"^\d{1,2}:\d{2}(:\d{2})?$")  # Excel cola "2026-10-21 00:00:00"
+_DATA = re.compile(r"^(\d{1,2})/(\d{1,2})/(\d{4})$|^(\d{4})-(\d{2})-(\d{2})$")
+
+
+def _data_lote(texto: str):
+    """'21/10/2026' ou '2026-10-21' -> meio-dia de Brasília em UTC. None se não for data."""
+    from datetime import date, datetime, time, timezone
+    from app.modules.referencias.service import BRASILIA
+    m = _DATA.match(texto or "")
+    if not m:
+        return None
+    d, mes, a = (m.group(1), m.group(2), m.group(3)) if m.group(1) else (m.group(6), m.group(5), m.group(4))
+    try:
+        dia = date(int(a), int(mes), int(d))
+    except ValueError:
+        return None
+    return datetime.combine(dia, time(12), BRASILIA).astimezone(timezone.utc).isoformat(timespec="seconds")
+
+
+def lote(con, texto: str, para: str, usuario_id: int, nf: str | None = None, data: str | None = None,
+         simular: bool = False) -> dict:
+    """Leva várias referências para Entregue AMC ou Faturado, fechando as etapas anteriores.
+
+    Cada linha do texto pode trazer a própria data (colada do Excel: "21/10/2026  22202903");
+    sem data na linha vale `data`; sem nenhuma, agora. Referência que não existe não é criada.
+    """
+    from app.modules.referencias import service as referencias
+    if para not in LOTE_DESTINOS:
+        raise Recusada("em lote, só Entregue AMC ou Faturado", 422)
+    nf = (nf or "").strip() or None
+    if nf and para != "faturado":
+        raise Recusada("a NF só vale no Faturado", 422)
+    padrao = None
+    if data:
+        padrao = _data_lote(data.strip())
+        if not padrao:
+            raise Recusada(f"data inválida: {data}", 422)
+    agora_ = agora()
+    out = {"aplicadas": [], "ja_estavam": [], "adiante": [], "nao_encontradas": [], "repetidas": [], "invalidos": [],
+           "simulado": simular}
+    vistos = set()
+    t_destino = INDICE[para]
+    for linha in (texto or "").splitlines():
+        toks = [x for x in re.split(r"[\s,;]+", linha) if x]
+        quando = next((d for d in map(_data_lote, toks) if d), None) or padrao
+        for bruto in toks:
+            if _data_lote(bruto) or _HORA.match(bruto):
+                continue
+            try:
+                cod = referencias.normalizar(bruto)
+            except referencias.CodigoInvalido:
+                out["invalidos"].append(bruto)
+                continue
+            if cod in vistos:
+                out["repetidas"].append(cod)
+                continue
+            vistos.add(cod)
+            if not con.execute("SELECT 1 FROM referencia WHERE cod_produto=?", (cod,)).fetchone():
+                out["nao_encontradas"].append(cod)
+                continue
+            t = quando or agora_
+            if t > agora_:
+                out["invalidos"].append(f"{bruto} (data no futuro)")
+                continue
+            ls = linhas(con, cod)
+            pos = posicao({k: v["status"] for k, v in ls.items()})
+            p = INDICE[pos] if pos else -1
+            if p > t_destino:
+                out["adiante"].append({"cod": cod, "etapa": POR_CODIGO[pos].nome})
+                continue
+            if p == t_destino:
+                out["ja_estavam"].append(cod)
+                continue
+            out["aplicadas"].append({"cod": cod, "em": t, "de": POR_CODIGO[pos].nome if pos else "sem etapa"})
+            if simular:
+                continue
+            for e in ETAPAS[:t_destino]:
+                r = ls.get(e.codigo)
+                st = r["status"] if r else "pendente"
+                if st == "em_andamento":
+                    fim = max(r["inicio_em"], t) if r["inicio_em"] else None
+                    _gravar(con, cod, e.codigo, "concluida", usuario_id, pessoa_id=r["pessoa_id"], nf=r["nf"],
+                            inicio=r["inicio_em"], fim=fim, agora_=agora_)
+                elif st == "pendente":
+                    _gravar(con, cod, e.codigo, "nao_se_aplica" if e.pode_pular else "concluida", usuario_id,
+                            agora_=agora_)
+            _gravar(con, cod, para, "concluida", usuario_id, nf=nf if para == "faturado" else None,
+                    inicio=t, fim=t, agora_=agora_)
+    return out
+
+
 # --- Leitura -----------------------------------------------------------------
 def descrever(con, cod: str) -> dict:
     ls = linhas(con, cod)

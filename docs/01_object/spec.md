@@ -242,6 +242,15 @@ acervo que não deu para identificar. No detalhe aparece só quando tem foto.
   conta até hoje). O detalhe mostra a etapa atual e, abaixo, o histórico das
   etapas e das mudanças; "Mover etapa" pergunta o destino. O ciclo mostra os dias
   do Recebido AMC até a Entrega AMC (ou até hoje).
+- **Em lote:** no Quadro, o administrador cola uma lista de codProdutos e leva
+  todos para Entregue AMC ou Faturado (com NF). Cada linha pode trazer a própria
+  data (colada do Excel: data e código); sem data na linha vale a data do
+  formulário, e sem nenhuma, agora. A data vira meio-dia de Brasília. As etapas
+  anteriores se fecham: em andamento fica concluída (com o responsável e a saída
+  na data do lote); pendente que pode pular fica `nao_se_aplica`; pendente
+  obrigatória fica concluída sem data. Primeiro o app mostra a prévia ("Conferir")
+  e só grava em "Aplicar". Não cria referência; a que já está no destino ou
+  adiante fica como está; repetida conta uma vez (vale a primeira linha).
 - **Sem data:** etapas carregadas do acervo antigo (seção "Carga do acervo")
   ficam sem entrada e saída até alguém completar. Sem data, a etapa mostra
   "sem data", não conta dias e fica fora dos relatórios por período.
