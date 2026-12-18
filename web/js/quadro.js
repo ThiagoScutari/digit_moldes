@@ -1,12 +1,12 @@
 // Quadro: uma coluna por etapa. Administrador arrasta o cartão (ou usa "Mover para…" no celular);
 // quem só tem quadro_ver vê sem mexer. Recebido AMC entra colando a lista de códigos.
-import { api, h, toast } from "./comum.js";
+import { api, h, toast, etiquetaServico } from "./comum.js";
 import * as nav from "./nav.js";
 import { mover } from "./etapas-ui.js";
 
 const main = document.getElementById("conteudo");
 let me, catalogo, colunas = [], podeMover = false, arrastado = null;
-const filtro = { q: "", marca: "", tipo: "", dif: "" };
+const filtro = { q: "", marca: "", tipo: "", dif: "", servico: "" };
 const area = h("div", { class: "colunas" });
 const resumo = h("span", { class: "pequeno suave" });
 
@@ -26,6 +26,7 @@ async function iniciar() {
       sel("Todas as marcas", catalogo.marcas.map((m) => [m.codigo, m.nome]), "marca"),
       sel("Todos os tipos", catalogo.tipos.map((t) => [t.codigo, t.nome]), "tipo"),
       sel("Toda dificuldade", [["basico", "Básico"], ["medio", "Médio"], ["complexo", "Complexo"], ["sem", "Sem classificação"]], "dif"),
+      sel("Todo serviço", [["convertido", "Convertido"], ["conf_grad", "Conf. e Grad."], ["sem", "Sem serviço"]], "servico"),
       podeMover ? h("button", { class: "btn btn-contorno btn-sm", style: "height:44px", type: "button",
         onclick: () => { receber.hidden = !receber.hidden; if (!receber.hidden) receber.querySelector("textarea").focus(); } }, "Receber referências") : null,
       podeMover ? h("button", { class: "btn btn-contorno btn-sm", style: "height:44px", type: "button",
@@ -114,7 +115,8 @@ async function carregar() {
 
 function passa(c) {
   return (!filtro.q || c.cod_produto.includes(filtro.q)) && (!filtro.marca || c.marca === filtro.marca)
-    && (!filtro.tipo || c.tipo === filtro.tipo) && (!filtro.dif || (c.dificuldade || "sem") === filtro.dif);
+    && (!filtro.tipo || c.tipo === filtro.tipo) && (!filtro.dif || (c.dificuldade || "sem") === filtro.dif)
+    && (!filtro.servico || (c.servico || "sem") === filtro.servico);
 }
 
 function desenhar() {
@@ -152,6 +154,7 @@ function cartao(c, col) {
     h("div", { class: "linha" }, h("a", { class: "cod", href: `/pc/ref.html?cod=${c.cod_produto}` }, c.cod_produto),
       c.dificuldade_nome ? h("span", { class: `etiqueta dif-${c.dificuldade}`, style: "font-size:11px;padding:2px 8px" }, c.dificuldade_nome) : null),
     h("span", {}, [c.tipo_nome, c.marca_nome].filter(Boolean).join(" · ")),
+    c.servico ? h("div", {}, Object.assign(etiquetaServico(c.servico, c.servico_nome), { style: "font-size:11px;padding:2px 8px" })) : null,
     h("div", { class: "linha" },
       h("span", {}, c.status === "concluida" ? (col.responsavel === "registro" ? "Registrado" : "Concluída") : (c.pessoa || "Sem responsável")),
       h("span", { class: alto ? "dias-alto" : "" }, c.dias === null ? "" : c.dias === 0 ? "hoje" : `${c.dias} d`)),

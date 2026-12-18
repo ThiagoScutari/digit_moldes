@@ -1,4 +1,4 @@
-import { api, h, mb, dataCurta, etiquetaStatus, etiquetaEtapa, icone } from "./comum.js";
+import { api, h, mb, dataCurta, etiquetaStatus, etiquetaEtapa, etiquetaServico, icone } from "./comum.js";
 import * as nav from "./nav.js";
 import { editar, etiquetaDificuldade } from "./classificacao-ui.js";
 import { abrir as abrirModal, camposDaLinha } from "./ref-modal.js";
@@ -20,13 +20,13 @@ async function iniciar() {
   opcoes($("f-tipo"), cat.tipos.map((t) => [t.codigo, `${t.codigo} · ${t.nome}`]));
   opcoes($("f-marca"), cat.marcas.map((m) => [m.codigo, `${m.codigo} · ${m.nome}`]));
   const q = new URLSearchParams(location.search);  // atalhos vindos do Quadro e do Início
-  for (const [k, id] of [["etapa", "f-etapa"], ["tipo", "f-tipo"], ["marca", "f-marca"], ["dificuldade", "f-dif"]]) if (q.get(k)) $(id).value = q.get(k);
+  for (const [k, id] of [["etapa", "f-etapa"], ["servico", "f-servico"], ["tipo", "f-tipo"], ["marca", "f-marca"], ["dificuldade", "f-dif"]]) if (q.get(k)) $(id).value = q.get(k);
   if ([...q.keys()].length) $("periodo").value = "";
   await carregar();
 }
 
 async function carregar() {
-  const p = new URLSearchParams({ q: $("busca").value, status: $("status").value, etapa: $("f-etapa").value,
+  const p = new URLSearchParams({ q: $("busca").value, status: $("status").value, etapa: $("f-etapa").value, servico: $("f-servico").value,
     tipo: $("f-tipo").value, marca: $("f-marca").value, dificuldade: $("f-dif").value });
   todas = await api(`/api/referencias?${p}`);
   desenhar();
@@ -51,6 +51,7 @@ function desenhar() {
       h("td", {}, h("a", { href: `/pc/ref.html?cod=${encodeURIComponent(r.cod_produto)}`, style: "font-weight:600;text-decoration:none" }, r.cod_produto)),
       h("td", {}, [r.tipo_nome, r.marca_nome].filter(Boolean).join(" · ") || "—"),
       h("td", {}, etiquetaEtapa(r.etapa_nome, r.etapa_status)),
+      h("td", {}, etiquetaServico(r.servico, r.servico_nome)),
       h("td", {}, h("button", { type: "button", class: "classif", "aria-label": `Editar classificação de ${r.cod_produto}`, onclick: () => classificar(r) },
         etiquetaDificuldade(r.dificuldade, r.dificuldade_nome, r.dificuldade_manual),
         r.modelagem_complexa ? h("span", { class: "pequeno suave", title: "Franzidos, drapeados ou torções" }, "franzidos") : null,
@@ -96,7 +97,7 @@ function barraSelecao() {
 
 let t;
 $("busca").addEventListener("input", () => { clearTimeout(t); t = setTimeout(carregar, 250); });
-for (const id of ["status", "f-etapa", "f-tipo", "f-marca", "f-dif"]) $(id).addEventListener("change", carregar);
+for (const id of ["status", "f-etapa", "f-servico", "f-tipo", "f-marca", "f-dif"]) $(id).addEventListener("change", carregar);
 $("periodo").addEventListener("change", desenhar);
 $("todas").addEventListener("change", (e) => { visiveis.forEach((r) => (e.target.checked ? selecionadas.add(r.cod_produto) : selecionadas.delete(r.cod_produto))); desenhar(); });
 $("excluir-sel").addEventListener("click", async () => {
@@ -114,7 +115,7 @@ $("selecionar").addEventListener("click", async () => {
   r.encontrados.forEach((c) => selecionadas.add(c));
   $("ausentes").textContent = r.ausentes.length ? `Não encontrados: ${r.ausentes.join(", ")}` : "";
   // garante que as selecionadas apareçam mesmo fora do filtro atual
-  for (const id of ["busca", "status", "periodo", "f-etapa", "f-tipo", "f-marca", "f-dif"]) $(id).value = "";
+  for (const id of ["busca", "status", "periodo", "f-etapa", "f-servico", "f-tipo", "f-marca", "f-dif"]) $(id).value = "";
   await carregar();
 });
 

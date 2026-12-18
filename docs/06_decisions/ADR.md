@@ -191,3 +191,25 @@ costas, 12 fichas). Mudar o papel direto pela IA: erro silencioso no acervo.
 **Consequências.** As miniaturas saem do servidor para a Anthropic. Custo
 estimado abaixo de US$ 0,001 por foto. Sem a chave o app segue igual, sem o
 botão funcionar (503).
+
+
+## ADR-010
+### Serviço (Convertido ou Conf. e Grad.) sai das etapas
+
+**Status:** Aceito em 18/12/2026 (pedido do Thiago: "uma categoria para indicar
+quando um molde foi Convertido / Conf. e Grad.").
+
+**Contexto.** A planilha do acervo separava "Digitalizados e Convertidos" de
+"Conferidos e Graduados", e a carga já traduz isso em etapas (ADR-007). No app
+não havia como ver nem filtrar essa diferença.
+
+**Decisão.** O serviço é calculado na leitura a partir das etapas: Graduação
+concluída = Conf. e Grad.; senão Conversão concluída = Convertido; senão nada.
+Não há coluna nova no banco.
+
+**Alternativas descartadas.** Campo escolhido à mão: duplicaria a informação das
+etapas e os dois poderiam discordar (molde marcado Conf. e Grad. com a Graduação
+"não se aplica").
+
+**Consequências.** Para corrigir o serviço, move-se a etapa. Uma referência com a
+Graduação em andamento aparece como Convertido até a Graduação ser concluída.

@@ -62,11 +62,12 @@ def test_geral_traz_todas_as_referencias(cli):
     _montar(cli)
     cli.post("/api/referencias", json={"cod_produto": "62201571", "tem_piloto": False})
     r = cli.get("/api/relatorios/geral").json()
-    assert r["colunas"][:5] == ["codProduto", "Tipo", "Marca", "Etapa", "Classificação"]
+    assert r["colunas"][:6] == ["codProduto", "Tipo", "Marca", "Etapa", "Serviço", "Classificação"]
     assert r["colunas"][-2:] == ["Faturado em", "NF"]
     por_cod = {l[0]: l for l in r["linhas"]}
     assert set(por_cod) == {"22202902", "3442400152", "62201571"} and r["total"] == 3
     assert por_cod["22202902"][3] == "Faturado" and por_cod["22202902"][-1] == "77" and por_cod["22202902"][-2]
     assert por_cod["3442400152"][-2:] == ["", ""]
-    assert por_cod["22202902"][7] == len(cli.get("/api/referencias/22202902").json()["fotos"]) > 0
+    assert por_cod["22202902"][4] == "Convertido" and por_cod["62201571"][4] == ""
+    assert por_cod["22202902"][8] == len(cli.get("/api/referencias/22202902").json()["fotos"]) > 0
     assert [l[0] for l in cli.get("/api/relatorios/geral?marca=24").json()["linhas"]] == ["3442400152"]

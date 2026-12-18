@@ -84,10 +84,11 @@ def normalizar(cod: str, request: Request, _=Depends(exige("digitalizar", "refer
 
 @router.get("/referencias")
 def listar(request: Request, q: str = "", status: str = "", tipo: str = "", marca: str = "", dificuldade: str = "",
-           etapa: str = "", _=Depends(exige("referencias"))):
+           etapa: str = "", servico: str = "", _=Depends(exige("referencias"))):
     con = _con(request)
     tipos, marcas = cadastros.nomes(con)
     pos = etapas.posicoes(con)
+    servicos = etapas.servicos(con)
     out = []
     for r in service.listar(con, q, status):
         d = cadastros.descrever_codigo(r["cod_produto"], tipos, marcas)
@@ -96,7 +97,11 @@ def listar(request: Request, q: str = "", status: str = "", tipo: str = "", marc
             continue
         if dificuldade and (r["dificuldade"] or "sem") != dificuldade:
             continue
+        sv = servicos.get(r["cod_produto"])
+        if servico and (sv or "sem") != servico:
+            continue
         r.update(d, etapa=e, etapa_nome=etapas.POR_CODIGO[e].nome if e else None, etapa_status=est,
+                 servico=sv, servico_nome=etapas.SERVICO_NOMES.get(sv),
                  dificuldade_nome=classificacao.NOMES.get(r["dificuldade"]))
         out.append(r)
     return out

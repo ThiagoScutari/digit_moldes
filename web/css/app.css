@@ -27,6 +27,8 @@ h2{margin:0;font-size:15px;font-weight:600}
 .et-and{color:var(--ambar);background:var(--ambar-claro)}
 .et-obr{color:var(--vermelho);background:var(--vermelho-claro)}
 .et-opc{color:var(--suave);background:#ecebe6}
+.sv-convertido{color:#245a8a;background:#e3eef8}
+.sv-conf_grad{color:#5b3a8c;background:#efe7f8}
 .cartao{background:#fff;border:1px solid var(--linha);border-radius:12px;padding:14px 16px}
 .erro{color:var(--vermelho);font-size:14px;font-weight:500}
 .aviso{display:flex;align-items:center;gap:10px;background:var(--ambar-claro);border-radius:10px;padding:10px 12px;font-size:14px;color:#6b4700}
