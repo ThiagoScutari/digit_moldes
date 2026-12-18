@@ -35,7 +35,10 @@ async function desenhar() {
   };
   mostrarSoma();
   // Clicar na foto amplia (setas passam por todas, na ordem da tela); baixar só pelo ícone.
+  // Lixeira em cada foto apaga só ela; a caixa marca várias e apaga de uma vez pela barra que aparece embaixo.
   const podeApagar = me.areas.includes("digitalizar");
+  marcadas.clear();
+  barra.hidden = true;
   const emOrdem = comFotos.flatMap((c) => ref.fotos.filter((f) => f.papel === c));
   const nomePapel = Object.fromEntries(Object.values(porCodigo).map((p) => [p.codigo, p.nome]));
   const grupos = comFotos.map((c) => {
@@ -46,11 +49,14 @@ async function desenhar() {
       h("div", { class: "fotos" }, fotos.map((f) => h("figure", { class: f.largura > f.altura ? "largo" : "" },
         h("button", { type: "button", class: "foto-ampliar", "aria-label": `Ampliar ${f.nome}`, onclick: () => ampliar(emOrdem, emOrdem.indexOf(f), nomePapel) },
           h("img", { src: `/api/fotos/${f.id}/miniatura`, alt: f.nome, loading: "lazy" })),
-        h("figcaption", {}, h("span", { title: f.nome }, f.nome),
+        h("figcaption", {},
+          podeApagar ? h("input", { type: "checkbox", class: "foto-marcar", "aria-label": `Selecionar ${f.nome}`, title: "Selecionar para apagar",
+            checked: marcadas.has(f.id), onchange: (e) => marcar(f, e.target) }) : null,
+          h("span", { title: f.nome }, f.nome),
           h("span", { class: "foto-acoes" },
             h("a", { href: `/api/fotos/${f.id}/original`, "aria-label": `Baixar ${f.nome}`, title: "Baixar original", style: "display:flex" }, icone.baixar()),
-            podeApagar ? h("button", { type: "button", class: "foto-apagar", "aria-label": `Apagar ${f.nome}`, title: "Apagar foto",
-              onclick: () => apagarFoto(f) }, icone.lixeira()) : null)),
+            podeApagar ? h("button", { type: "button", class: "foto-apagar", "aria-label": `Apagar ${f.nome}`, title: "Apagar esta foto",
+              onclick: () => apagar([f]) }, icone.lixeira()) : null)),
         h("div", { class: "foto-edicao" }, seletorPapel(f, papeis, desenhar),
           c === "quadro-moldes" ? campoPaineis(f, async () => { await atualizarTopo(); mostrarSoma(); }) : null)))));
   }).filter(Boolean);
@@ -83,11 +89,39 @@ async function desenhar() {
       : null);
 }
 
-// Apagar foto (duplicada, errada): confirma, apaga e redesenha; o arquivo vai para a lixeira do armazenamento.
-async function apagarFoto(f) {
-  if (!window.confirm(`Apagar ${f.nome}? A foto sai da referência.`)) return;
-  try { await api(`/api/fotos/${f.id}`, { method: "DELETE" }); toast(`${f.nome} apagada.`); await desenhar(); }
-  catch (e) { toast(e.message); }
+// Seleção de fotos para apagar (spec, item 8).
+const marcadas = new Map();
+const contagem = h("span", {});
+const barra = h("div", { class: "barra-selecao", hidden: true, role: "region", "aria-label": "Fotos selecionadas" }, contagem,
+  h("button", { class: "btn btn-sm", type: "button", onclick: () => {
+    marcadas.clear();
+    document.querySelectorAll(".foto-marcar:checked").forEach((c) => { c.checked = false; c.closest("figure").classList.remove("marcada"); });
+    mostrarBarra();
+  } }, "Limpar"),
+  h("button", { class: "btn btn-perigo btn-sm", type: "button", onclick: () => apagar([...marcadas.values()]) }, icone.lixeira(), "Apagar selecionadas"));
+document.body.append(barra);
+
+function mostrarBarra() {
+  barra.hidden = !marcadas.size;
+  contagem.textContent = marcadas.size === 1 ? "1 foto selecionada" : `${marcadas.size} fotos selecionadas`;
+}
+
+function marcar(f, caixa) {
+  caixa.checked ? marcadas.set(f.id, f) : marcadas.delete(f.id);
+  caixa.closest("figure").classList.toggle("marcada", caixa.checked);
+  mostrarBarra();
+}
+
+// Confirma, apaga uma por uma e redesenha; os arquivos vão para a lixeira do armazenamento.
+async function apagar(fotos) {
+  const lista = fotos.map((f) => `• ${f.nome}`).join("\n");
+  if (!window.confirm(`Apagar ${fotos.length === 1 ? "esta foto" : `estas ${fotos.length} fotos`}?\n\n${lista}\n\nElas saem da referência.`)) return;
+  let ok = 0, erro = null;
+  for (const f of fotos) {
+    try { await api(`/api/fotos/${f.id}`, { method: "DELETE" }); ok++; } catch (e) { erro = e.message; }
+  }
+  toast(erro ? `${ok} de ${fotos.length} apagadas. ${erro}` : (ok === 1 ? "1 foto apagada." : `${ok} fotos apagadas.`));
+  await desenhar();
 }
 
 // Topo do detalhe: os três selos são editáveis (spec item 8): Fotos, Etapa e Classificação.

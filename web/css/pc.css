@@ -24,8 +24,11 @@ figure.largo{width:260px}figure.largo img{width:260px;height:146px}
 figcaption{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;color:var(--suave)}
 figcaption span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 figcaption .foto-acoes{display:flex;gap:10px;align-items:center;flex:none;overflow:visible}
-.foto-apagar{display:flex;background:none;border:0;padding:0;cursor:pointer;color:var(--suave)}
-.foto-apagar:hover{color:var(--vermelho)}
+.foto-apagar{display:flex;background:none;border:0;padding:0;cursor:pointer;color:var(--vermelho)}
+.foto-marcar{width:18px;height:18px;margin:0;flex:none;cursor:pointer;accent-color:var(--vermelho)}
+figure.marcada img{outline:3px solid var(--vermelho);outline-offset:2px}
+.barra-selecao{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);display:flex;gap:12px;align-items:center;background:#fff;border:1px solid var(--borda);border-radius:12px;padding:10px 12px 10px 18px;box-shadow:0 6px 24px rgba(0,0,0,.15);z-index:9;font-size:15px}
+.barra-selecao[hidden]{display:none}
 .dif-basico{color:var(--verde);background:var(--verde-claro)}
 .dif-medio{color:var(--ambar);background:var(--ambar-claro)}
 .dif-complexo{color:var(--vermelho);background:var(--vermelho-claro)}
