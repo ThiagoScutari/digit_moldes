@@ -1,4 +1,4 @@
-import { api, h, mb, dataCurta, etiquetaStatus, etiquetaEtapa, icone, toast } from "./comum.js";
+import { api, h, mb, dataCurta, etiquetaStatus, etiquetaEtapa, icone, toast, etiquetaServico } from "./comum.js";
 import * as nav from "./nav.js";
 import { cartaoEtapas, mover } from "./etapas-ui.js";
 import { editar, etiquetaDificuldade } from "./classificacao-ui.js";
@@ -143,6 +143,7 @@ function cabecalho(ref, porCodigo) {
             if (await mover(ref.cod_produto, null, catalogo, pos || {}, destinos)) desenhar();
           })
           : etiquetaEtapa(pos && pos.nome, pos && pos.status),
+        ref.servico ? etiquetaServico(ref.servico, ref.servico_nome) : null,
         selo("Editar classificação", "Classificação", [etiquetaDificuldade(ref.classificacao.dificuldade, ref.classificacao.dificuldade_nome, ref.classificacao.manual),
           ref.classificacao.paineis ? h("span", { class: "pequeno suave" }, `${ref.classificacao.paineis} painéis`) : null].filter(Boolean), async () => {
           if (await editar(ref.cod_produto, ref.classificacao, catalogo.limites)) desenhar();

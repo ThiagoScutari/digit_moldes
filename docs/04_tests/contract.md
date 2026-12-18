@@ -138,6 +138,9 @@ São 16 tipos e 2 marcas iniciais.
   Entrega.
 - Mover adiante pulando Conversão: erro 409. Pulando Variante e Conferência:
   elas ficam `nao_se_aplica` (entrega só digitalizada e convertida).
+- Serviço: Graduação concluída = `conf_grad`; só Conversão concluída = `convertido`;
+  sem Conversão concluída = vazio. Voltar a etapa para antes da Conversão tira o
+  serviço. O filtro `servico` da lista aceita `convertido`, `conf_grad` e `sem`.
 - Etapa sem data: detalhe, quadro e relatórios respondem sem erro; dias vazio.
 - Carga do acervo: cria as referências com as etapas da tabela, não mexe nas que
   já existem e, com `--simular`, não grava nada.
@@ -163,6 +166,6 @@ São 16 tipos e 2 marcas iniciais.
 - `a-faturar` lista só entregues sem Faturado concluído.
 - `ciclo-amc` traz os dias do Recebido à Entrega e a média na última linha.
 - Filtro de marca e tipo restringe todas as linhas.
-- `geral` traz uma linha por referência (com e sem etapa), com faturamento vazio
-  enquanto não faturada.
+- `geral` traz uma linha por referência (com e sem etapa), com o serviço e com
+  faturamento vazio enquanto não faturada.
 - Relatório sem período não mostra "null" na tela (bug de 10/12/2026).

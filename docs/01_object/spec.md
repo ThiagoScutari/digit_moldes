@@ -7,6 +7,7 @@
 > Ajustes de 10/12/2026 (Relatório Geral, Fotos completa por painéis, painéis e papel por foto,
 > selos editáveis no detalhe, quadros no modal da miniatura) pedidos pelo Thiago.
 > Sugestão de papel por IA e grade "Classificar fotos" aprovadas pelo Thiago em 10/12/2026.
+> Serviço (Convertido ou Conf. e Grad.) pedido pelo Thiago em 18/12/2026.
 
 ## Objetivo
 
@@ -251,6 +252,19 @@ acervo que não deu para identificar. No detalhe aparece só quando tem foto.
   obrigatória fica concluída sem data. Primeiro o app mostra a prévia ("Conferir")
   e só grava em "Aplicar". Não cria referência; a que já está no destino ou
   adiante fica como está; repetida conta uma vez (vale a primeira linha).
+- **Serviço** (pedido do Thiago, 18/12/2026; ADR-010): diz o que foi entregue do
+  molde. Não é escolhido à mão: sai das etapas.
+
+  | Código | Nome | Quando |
+  |---|---|---|
+  | `conf_grad` | Conf. e Grad. | Graduação concluída |
+  | `convertido` | Convertido | Conversão concluída e Graduação não concluída |
+
+  Sem Conversão concluída, a referência fica sem serviço ("—"). Para corrigir,
+  mova a etapa. Aparece numa coluna da lista de referências (com filtro), no topo
+  do detalhe, no cartão do Quadro (com filtro) e no Relatório Geral. No acervo,
+  "Conferidos e Graduados" vira Conf. e Grad. e "Digitalizados e Convertidos" vira
+  Convertido.
 - **Sem data:** etapas carregadas do acervo antigo (seção "Carga do acervo")
   ficam sem entrada e saída até alguém completar. Sem data, a etapa mostra
   "sem data", não conta dias e fica fora dos relatórios por período.
@@ -309,7 +323,7 @@ partir da planilha `Modelagens_OPEN-ISY.xlsx` e da pasta `moldes_e_imagens`
 | `recebidas` | Recebidas por data | Recebidas da AMC no período |
 | `tempo-etapa` | Tempo por etapa | Tempo médio (dias) de cada etapa por responsável, nas concluídas no período |
 | `ciclo-amc` | Do recebimento à entrega | Dias do Recebido AMC até a Entrega AMC de cada referência entregue no período, com a média |
-| `geral` | Relatório Geral | Todas as referências: codProduto, tipo, marca, etapa, classificação, painéis, fotos, quantidade de fotos, tamanho, atualizado e faturamento (data e NF) |
+| `geral` | Relatório Geral | Todas as referências: codProduto, tipo, marca, etapa, serviço, classificação, painéis, fotos, quantidade de fotos, tamanho, atualizado e faturamento (data e NF) |
 
 O `.xlsx` tem os filtros e a data de geração no cabeçalho e uma linha por
 registro; o `.pdf` tem título, período, filtros e data e hora de geração.

@@ -53,6 +53,29 @@ def posicao(status_por_etapa: dict) -> str | None:
     return atual
 
 
+# Serviço entregue (spec: "Serviço"; pedido do Thiago, 18/12/2026). Sai das etapas, não é gravado (ADR-010).
+SERVICOS = (("convertido", "Convertido"), ("conf_grad", "Conf. e Grad."))
+SERVICO_NOMES = dict(SERVICOS)
+
+
+def servico(status_por_etapa: dict) -> str | None:
+    """Graduação concluída = Conf. e Grad.; senão Conversão concluída = Convertido; senão nada."""
+    if status_por_etapa.get("graduacao") == "concluida":
+        return "conf_grad"
+    if status_por_etapa.get("conversao") == "concluida":
+        return "convertido"
+    return None
+
+
+def servicos(con) -> dict:
+    """{cod: servico} das referências que têm um, numa consulta."""
+    por_ref: dict = {}
+    for r in con.execute("SELECT cod_produto, etapa, status FROM etapa_referencia "
+                         "WHERE etapa IN ('conversao','graduacao')"):
+        por_ref.setdefault(r["cod_produto"], {})[r["etapa"]] = r["status"]
+    return {cod: s for cod, st in por_ref.items() if (s := servico(st))}
+
+
 def posicoes(con) -> dict:
     """{cod: (etapa, status)} de todas as referências, numa consulta."""
     por_ref: dict = {}
@@ -342,8 +365,10 @@ def descrever(con, cod: str) -> dict:
     ciclo = {"recebido_em": recebido, "entregue_em": entregue, "faturado_em": faturado,
              "dias_ate_entrega": dias_entre(recebido, entregue),  # sem entrega: até hoje
              "entregue": bool(entregue), "dias_ate_faturar": dias_entre(entregue, faturado)}
-    return {"posicao": posicao({k: v["status"] for k, v in ls.items()}), "etapas": etapas, "historico": historico,
-            "ciclo": ciclo}
+    st = {k: v["status"] for k, v in ls.items()}
+    sv = servico(st)
+    return {"posicao": posicao(st), "etapas": etapas, "historico": historico, "ciclo": ciclo,
+            "servico": sv, "servico_nome": SERVICO_NOMES.get(sv)}
 
 
 def definicoes() -> list[dict]:
@@ -375,7 +400,9 @@ def quadro(con, faturadas_dias: int = 30) -> list[dict]:
             continue
         desde = r["inicio_em"] if r["status"] == "em_andamento" else (r["fim_em"] or r["inicio_em"])
         dias = (agora_dt - datetime.fromisoformat(desde)).days if desde else None
+        sv = servico({k: v["status"] for k, v in ls.items()})
         colunas[pos].append({"cod_produto": cod, **cad.descrever_codigo(cod, tipos, marcas),
+                             "servico": sv, "servico_nome": SERVICO_NOMES.get(sv),
                              "dificuldade": refs[cod]["dificuldade"], "dificuldade_nome": cl.NOMES.get(refs[cod]["dificuldade"]),
                              "fotos_status": refs[cod]["status"], "status": r["status"],
                              "pessoa_id": r["pessoa_id"], "pessoa": pessoas.get(r["pessoa_id"]), "nf": r["nf"],

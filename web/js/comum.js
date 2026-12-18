@@ -76,6 +76,12 @@ export function etiquetaEtapa(nome, status) {
     status === "concluida" ? `${nome} ✓` : nome);
 }
 
+// Serviço entregue (spec: "Serviço"): sai das etapas Conversão e Graduação.
+export function etiquetaServico(codigo, nome) {
+  if (!codigo) return h("span", { class: "suave" }, "—");
+  return h("span", { class: `etiqueta sv-${codigo}`, title: codigo === "conf_grad" ? "Conferido e graduado" : "Digitalizado e convertido" }, nome);
+}
+
 export function dataHora(iso) {
   if (!iso) return "";
   const d = new Date(iso);

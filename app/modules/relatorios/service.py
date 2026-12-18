@@ -176,7 +176,7 @@ def gerar(con, codigo: str, de: str = "", ate: str = "", marca: str = "", tipo: 
                 linhas.append(["Média", "", "", "", "", round(sum(com_dias) / len(com_dias), 1)])
 
     elif codigo == "geral":
-        colunas = ["codProduto", "Tipo", "Marca", "Etapa", "Classificação", "Painéis", "Fotos", "Qtd. fotos",
+        colunas = ["codProduto", "Tipo", "Marca", "Etapa", "Serviço", "Classificação", "Painéis", "Fotos", "Qtd. fotos",
                    "Tamanho (MB)", "Atualizado", "Faturado em", "NF"]
         for cod, ref in sorted(refs.items(), key=lambda x: x[1]["atualizado_em"] or "", reverse=True):
             if not passa(cod):
@@ -185,7 +185,9 @@ def gerar(con, codigo: str, de: str = "", ate: str = "", marca: str = "", tipo: 
             fat = linhas_etapa.get(cod, {}).get("faturado")
             fat = fat if fat is not None and fat["status"] == "concluida" else None
             linhas.append(ident(cod) + [
-                etapas.POR_CODIGO[p].nome if p else "", classificacao.NOMES.get(ref["dificuldade"], ""), ref["paineis"],
+                etapas.POR_CODIGO[p].nome if p else "",
+                etapas.SERVICO_NOMES.get(etapas.servico({k: v["status"] for k, v in linhas_etapa.get(cod, {}).items()}), ""),
+                classificacao.NOMES.get(ref["dificuldade"], ""), ref["paineis"],
                 "Completa" if ref["status"] == "completa" else "Em andamento", ref["fotos"],
                 round(ref["bytes"] / 1e6, 1) if ref["fotos"] else None, _local(ref["atualizado_em"]),
                 (_local(fat["fim_em"]) or "sem data") if fat else "", (fat["nf"] or "") if fat else ""])

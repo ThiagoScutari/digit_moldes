@@ -170,3 +170,35 @@ def test_lote_entregue_e_recusas(cli, fran):
     assert cli.post("/api/lotes", json={"codigos": "22202903", "para": "entregue", "data": "31/02/2026"}).status_code == 422
     assert cli.post("/api/lotes", json={"codigos": "", "para": "entregue"}).status_code == 422
     assert fran.post("/api/lotes", json={"codigos": "22202903", "para": "entregue"}).status_code == 403
+
+
+def test_servico_sai_das_etapas(cli):
+    from app.modules.etapas.service import servico
+    assert servico({}) is None
+    assert servico({"conversao": "em_andamento"}) is None
+    assert servico({"conversao": "concluida", "graduacao": "nao_se_aplica"}) == "convertido"
+    assert servico({"conversao": "concluida", "graduacao": "em_andamento"}) == "convertido"
+    assert servico({"conversao": "concluida", "graduacao": "concluida"}) == "conf_grad"
+
+
+def test_servico_na_lista_no_detalhe_e_no_quadro(cli):
+    fran = _pessoa(cli, "Fran")
+    for cod in ("22202902", "3442400152", "62201571"):
+        _completa(cli, cod)
+    for cod in ("22202902", "3442400152"):
+        cli.post(f"/api/referencias/{cod}/mover", json={"para": "conversao", "pessoa_id": fran})
+    cli.post("/api/referencias/22202902/mover", json={"para": "entregue"})
+    cli.post("/api/referencias/3442400152/mover", json={"para": "graduacao", "pessoa_id": fran})
+    assert cli.post("/api/referencias/3442400152/etapas/graduacao/concluir").status_code == 200
+    lista = {r["cod_produto"]: r for r in cli.get("/api/referencias").json()}
+    assert lista["22202902"]["servico_nome"] == "Convertido"
+    assert lista["3442400152"]["servico"] == "conf_grad" and lista["3442400152"]["servico_nome"] == "Conf. e Grad."
+    assert lista["62201571"]["servico"] is None
+    assert [r["cod_produto"] for r in cli.get("/api/referencias?servico=conf_grad").json()] == ["3442400152"]
+    assert [r["cod_produto"] for r in cli.get("/api/referencias?servico=sem").json()] == ["62201571"]
+    assert cli.get("/api/referencias/22202902").json()["servico"] == "convertido"
+    cartoes = {c["cod_produto"]: c for col in cli.get("/api/quadro").json() for c in col["cartoes"]}
+    assert cartoes["22202902"]["servico"] == "convertido"
+    # voltar para antes da Conversão tira o serviço
+    cli.post("/api/referencias/22202902/mover", json={"para": "conferencia", "pessoa_id": fran})
+    assert cli.get("/api/referencias/22202902").json()["servico"] is None
