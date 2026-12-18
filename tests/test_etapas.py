@@ -130,3 +130,43 @@ def test_so_digitalizada_e_convertida(cli):
     st = _status(cli, "22202902")
     assert st["variante"] == st["conferencia"] == st["graduacao"] == "nao_se_aplica"
     assert st["conversao"] == "concluida" and st["entregue"] == "concluida"
+
+
+def _hist(app, cod, etapa):
+    return app.state.con.execute("SELECT * FROM etapa_referencia WHERE cod_produto=? AND etapa=?", (cod, etapa)).fetchone()
+
+
+def test_lote_faturado_fecha_anteriores_com_data_da_linha(app, cli, laura):
+    laura.post("/api/referencias", json={"cod_produto": "22202903", "tem_piloto": False})  # digitalização em andamento
+    cli.post("/api/recebimentos", json={"codigos": "362202402"})
+    texto = "21/10/2026\t22202903\n2026-11-05 00:00:00\t0362202402-0\n22202903\n999\n442202440"
+    prev = cli.post("/api/lotes", json={"codigos": texto, "para": "faturado", "nf": "12"}).json()
+    assert prev["simulado"] and [a["cod"] for a in prev["aplicadas"]] == ["22202903", "362202402"]
+    assert prev["repetidas"] == ["22202903"] and prev["invalidos"] == ["999"] and prev["nao_encontradas"] == ["442202440"]
+    assert _status(cli, "22202903")["faturado"] == "pendente"  # simular não grava
+    r = cli.post("/api/lotes", json={"codigos": texto, "para": "faturado", "nf": "12", "simular": False}).json()
+    assert not r["simulado"] and len(r["aplicadas"]) == 2
+    assert _status(cli, "22202903") == {"recebido": "concluida", "digitalizacao": "concluida", "variante": "nao_se_aplica",
+                                        "conferencia": "nao_se_aplica", "conversao": "concluida",
+                                        "graduacao": "nao_se_aplica", "entregue": "concluida", "faturado": "concluida"}
+    fat = _hist(app, "22202903", "faturado")
+    assert fat["nf"] == "12" and fat["fim_em"] == "2026-10-21T15:00:00+00:00"
+    assert _hist(app, "362202402", "faturado")["fim_em"].startswith("2026-11-05")
+    assert _hist(app, "22202903", "conversao")["fim_em"] is None  # pendente fechada fica sem data
+    assert _hist(app, "22202903", "digitalizacao")["pessoa_id"]  # em andamento mantém o responsável
+    de_novo = cli.post("/api/lotes", json={"codigos": texto, "para": "faturado", "simular": False}).json()
+    assert de_novo["ja_estavam"] == ["22202903", "362202402"] and not de_novo["aplicadas"]
+
+
+def test_lote_entregue_e_recusas(cli, fran):
+    cli.post("/api/recebimentos", json={"codigos": "22202903 362202402"})
+    cli.post("/api/lotes", json={"codigos": "362202402", "para": "faturado", "simular": False})
+    r = cli.post("/api/lotes", json={"codigos": "22202903 362202402", "para": "entregue", "data": "2026-12-01",
+                                     "simular": False}).json()
+    assert [a["cod"] for a in r["aplicadas"]] == ["22202903"] and r["adiante"] == [{"cod": "362202402", "etapa": "Faturado"}]
+    assert _status(cli, "22202903")["entregue"] == "concluida" and _status(cli, "22202903")["faturado"] == "pendente"
+    assert cli.post("/api/lotes", json={"codigos": "22202903", "para": "entregue", "nf": "1"}).status_code == 422
+    assert cli.post("/api/lotes", json={"codigos": "22202903", "para": "conversao"}).status_code == 422
+    assert cli.post("/api/lotes", json={"codigos": "22202903", "para": "entregue", "data": "31/02/2026"}).status_code == 422
+    assert cli.post("/api/lotes", json={"codigos": "", "para": "entregue"}).status_code == 422
+    assert fran.post("/api/lotes", json={"codigos": "22202903", "para": "entregue"}).status_code == 403

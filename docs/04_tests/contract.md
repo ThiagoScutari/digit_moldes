@@ -150,6 +150,12 @@ São 16 tipos e 2 marcas iniciais.
 - Recebimento: códigos novos viram referência com Recebido AMC concluído;
   existentes só ganham o registro; inválidos voltam listados, sem erro geral.
 - Referência recebida pede a peça piloto no primeiro acesso pelo celular.
+- Em lote: prévia não grava; aplicar leva a Faturado com NF e a data da linha
+  (meio-dia de Brasília), fecha as anteriores (puláveis pendentes viram
+  `nao_se_aplica`, obrigatórias pendentes ficam concluídas sem data, em andamento
+  mantém o responsável); repetida, inválida e inexistente voltam listadas; a que
+  já está adiante não muda. NF fora do Faturado, destino que não seja Entregue
+  ou Faturado e data inválida: erro 422. Sem `quadro_mover`: 403.
 
 ## Relatórios
 

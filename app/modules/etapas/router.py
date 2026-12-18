@@ -19,6 +19,14 @@ class Recebimento(BaseModel):
     codigos: str
 
 
+class Lote(BaseModel):
+    codigos: str
+    para: str
+    nf: str | None = None
+    data: str | None = None
+    simular: bool = True
+
+
 def _cod(con, entrada: str) -> str:
     try:
         c = referencias.normalizar(entrada)
@@ -66,5 +74,16 @@ def concluir(cod: str, etapa: str, request: Request, u=Depends(exige("quadro_mov
 def receber(dados: Recebimento, request: Request, u=Depends(exige("quadro_mover"))):
     r = service.receber(request.app.state.con, dados.codigos, u["id"])
     if not (r["novas"] or r["existentes"] or r["invalidos"]):
+        raise HTTPException(422, "nenhum codProduto informado")
+    return r
+
+
+@router.post("/lotes")
+def em_lote(dados: Lote, request: Request, u=Depends(exige("quadro_mover"))):
+    try:
+        r = service.lote(request.app.state.con, dados.codigos, dados.para, u["id"], dados.nf, dados.data, dados.simular)
+    except service.Recusada as e:
+        raise HTTPException(e.codigo_http, str(e))
+    if not any(r[k] for k in ("aplicadas", "ja_estavam", "adiante", "nao_encontradas", "invalidos")):
         raise HTTPException(422, "nenhum codProduto informado")
     return r

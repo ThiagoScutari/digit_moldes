@@ -19,6 +19,7 @@ async function iniciar() {
   const busca = h("input", { type: "search", placeholder: "Buscar codProduto", "aria-label": "Buscar codProduto",
     oninput: (e) => { filtro.q = e.target.value.trim(); desenhar(); } });
   const receber = h("section", { class: "cartao receber", hidden: true });
+  const lote = h("section", { class: "cartao receber", hidden: true });
   main.append(
     h("div", { class: "linha-tit" }, h("h1", { style: "font-size:28px" }, "Quadro"), resumo),
     h("div", { class: "filtros" }, busca,
@@ -26,8 +27,11 @@ async function iniciar() {
       sel("Todos os tipos", catalogo.tipos.map((t) => [t.codigo, t.nome]), "tipo"),
       sel("Toda dificuldade", [["basico", "Básico"], ["medio", "Médio"], ["complexo", "Complexo"], ["sem", "Sem classificação"]], "dif"),
       podeMover ? h("button", { class: "btn btn-contorno btn-sm", style: "height:44px", type: "button",
-        onclick: () => { receber.hidden = !receber.hidden; if (!receber.hidden) receber.querySelector("textarea").focus(); } }, "Receber referências") : null),
+        onclick: () => { receber.hidden = !receber.hidden; if (!receber.hidden) receber.querySelector("textarea").focus(); } }, "Receber referências") : null,
+      podeMover ? h("button", { class: "btn btn-contorno btn-sm", style: "height:44px", type: "button",
+        onclick: () => { lote.hidden = !lote.hidden; if (!lote.hidden) lote.querySelector("textarea").focus(); } }, "Entregar / faturar em lote") : null),
     podeMover ? montarReceber(receber) : receber,
+    podeMover ? montarLote(lote) : lote,
     podeMover ? h("p", { class: "pequeno suave", style: "margin:0" }, "Arraste o cartão para outra coluna. No celular, use “Mover para…” no cartão.") : null,
     area);
   await carregar();
@@ -49,6 +53,56 @@ function montarReceber(caixa) {
   } }, "Registrar Recebido AMC");
   caixa.append(h("label", { class: "campo" }, "Recebido AMC (data e hora de agora)", txt),
     h("div", { style: "display:flex;gap:12px;align-items:center;flex-wrap:wrap" }, btn, saida));
+  return caixa;
+}
+
+function montarLote(caixa) {
+  const txt = h("textarea", { rows: 6, placeholder: "Cole os códigos, um por linha. Pode colar data e código do Excel (21/10/2026  22202903): a data da linha vale para aquele código." });
+  const para = h("select", { "aria-label": "Levar para" },
+    h("option", { value: "faturado" }, "Faturado"), h("option", { value: "entregue" }, "Entregue AMC"));
+  const nf = h("input", { type: "text", placeholder: "NF", "aria-label": "NF", style: "width:120px" });
+  const data = h("input", { type: "date", "aria-label": "Data (quando a linha não traz)" });
+  const saida = h("div", { class: "pequeno" });
+  let conferido = "";
+  const corpo = () => ({ codigos: txt.value, para: para.value, nf: para.value === "faturado" ? nf.value : null, data: data.value || null });
+  const chave = () => JSON.stringify(corpo());
+  const lista = (rot, itens) => itens.length ? h("p", { style: "margin:4px 0" }, h("b", {}, `${rot} (${itens.length}): `), itens.join(", ")) : null;
+  const mostrar = (r) => {
+    const dia = (iso) => new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+    saida.replaceChildren(
+      h("p", { style: "margin:4px 0" }, h("b", {}, r.simulado ? `Prévia: ${r.aplicadas.length} referência(s) vão mudar.` : `${r.aplicadas.length} referência(s) atualizada(s).`)),
+      lista(r.simulado ? "Vão mudar" : "Mudaram", r.aplicadas.map((a) => `${a.cod} (${a.de} → ${dia(a.em)})`)),
+      lista("Já estavam lá", r.ja_estavam),
+      lista("Já estão adiante, ficam como estão", r.adiante.map((a) => `${a.cod} (${a.etapa})`)),
+      lista("Não existem no app", r.nao_encontradas),
+      lista("Repetidas na lista", r.repetidas),
+      r.invalidos.length ? h("p", { class: "erro", style: "margin:4px 0" }, `Inválidos: ${r.invalidos.join(", ")}`) : null);
+  };
+  const aplicar = h("button", { class: "btn btn-pri btn-sm", type: "button", disabled: true, onclick: async () => {
+    if (chave() !== conferido) { aplicar.disabled = true; return; }
+    aplicar.disabled = true;
+    try {
+      mostrar(await api("/api/lotes", { method: "POST", json: { ...corpo(), simular: false } }));
+      conferido = "";
+      await carregar();
+    } catch (e) { toast(e.message); }
+  } }, "Aplicar");
+  const conferir = h("button", { class: "btn btn-contorno btn-sm", type: "button", onclick: async () => {
+    conferir.disabled = true;
+    try {
+      const r = await api("/api/lotes", { method: "POST", json: { ...corpo(), simular: true } });
+      mostrar(r);
+      conferido = chave();
+      aplicar.disabled = !r.aplicadas.length;
+    } catch (e) { toast(e.message); }
+    conferir.disabled = false;
+  } }, "Conferir");
+  const mudou = () => { if (chave() !== conferido) aplicar.disabled = true; nf.hidden = para.value !== "faturado"; };
+  for (const el of [txt, para, nf, data]) el.addEventListener("input", mudou);
+  para.addEventListener("change", mudou);
+  caixa.append(h("label", { class: "campo" }, "Entregar ou faturar várias referências (fecha as etapas anteriores)", txt),
+    h("div", { style: "display:flex;gap:12px;align-items:center;flex-wrap:wrap" }, para, nf, data, conferir, aplicar),
+    saida);
   return caixa;
 }
 
