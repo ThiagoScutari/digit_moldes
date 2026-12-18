@@ -134,3 +134,15 @@ def test_paineis_por_foto_do_quadro(cli):
     assert cli.get("/api/referencias/22202902").json()["classificacao"]["paineis"] == 3
     assert cli.delete(f"/api/fotos/{q1}").status_code == 200
     assert cli.get("/api/referencias/22202902").json()["classificacao"]["paineis"] is None
+
+
+def test_apagar_leva_original_e_miniatura_para_lixeira(app, cli):
+    cli.post("/api/referencias", json={"cod_produto": "22202902", "tem_piloto": True})
+    a = enviar(cli, "22202902", "quadro-moldes").json()["id"]
+    objeto, mini = app.state.con.execute("SELECT objeto, miniatura FROM foto WHERE id=?", (a,)).fetchone()
+    assert cli.delete(f"/api/fotos/{a}").status_code == 200
+    objetos = app.state.storage.objetos
+    assert f"lixeira/{objeto}" in objetos and f"lixeira/{mini}" in objetos
+    assert objeto not in objetos and mini not in objetos
+    assert cli.get("/api/referencias/22202902").json()["fotos"] == []
+    assert cli.delete(f"/api/fotos/{a}").status_code == 404

@@ -55,6 +55,7 @@ export function etiquetaStatus(status) {
 export const icone = {
   camera: () => svg('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="4"/>'),
   baixar: () => svg('<path d="M12 4v12M6 10l6 6 6-6M4 20h16"/>'),
+  lixeira: () => svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
   casa: () => svg('<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>'),
   lista: () => svg('<path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"/>'),
   pasta: () => svg('<path d="M3 6h6l2 2h10v11H3z"/>'),

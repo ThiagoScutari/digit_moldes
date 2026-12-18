@@ -35,6 +35,7 @@ async function desenhar() {
   };
   mostrarSoma();
   // Clicar na foto amplia (setas passam por todas, na ordem da tela); baixar só pelo ícone.
+  const podeApagar = me.areas.includes("digitalizar");
   const emOrdem = comFotos.flatMap((c) => ref.fotos.filter((f) => f.papel === c));
   const nomePapel = Object.fromEntries(Object.values(porCodigo).map((p) => [p.codigo, p.nome]));
   const grupos = comFotos.map((c) => {
@@ -46,7 +47,10 @@ async function desenhar() {
         h("button", { type: "button", class: "foto-ampliar", "aria-label": `Ampliar ${f.nome}`, onclick: () => ampliar(emOrdem, emOrdem.indexOf(f), nomePapel) },
           h("img", { src: `/api/fotos/${f.id}/miniatura`, alt: f.nome, loading: "lazy" })),
         h("figcaption", {}, h("span", { title: f.nome }, f.nome),
-          h("a", { href: `/api/fotos/${f.id}/original`, "aria-label": `Baixar ${f.nome}`, style: "display:flex" }, icone.baixar())),
+          h("span", { class: "foto-acoes" },
+            h("a", { href: `/api/fotos/${f.id}/original`, "aria-label": `Baixar ${f.nome}`, title: "Baixar original", style: "display:flex" }, icone.baixar()),
+            podeApagar ? h("button", { type: "button", class: "foto-apagar", "aria-label": `Apagar ${f.nome}`, title: "Apagar foto",
+              onclick: () => apagarFoto(f) }, icone.lixeira()) : null)),
         h("div", { class: "foto-edicao" }, seletorPapel(f, papeis, desenhar),
           c === "quadro-moldes" ? campoPaineis(f, async () => { await atualizarTopo(); mostrarSoma(); }) : null)))));
   }).filter(Boolean);
@@ -77,6 +81,13 @@ async function desenhar() {
           if ((await excluir([{ cod_produto: ref.cod_produto, fotos: ref.fotos.length, bytes: ref.bytes }])).length) location.href = "/pc/";
         } }, "Excluir referência"))
       : null);
+}
+
+// Apagar foto (duplicada, errada): confirma, apaga e redesenha; o arquivo vai para a lixeira do armazenamento.
+async function apagarFoto(f) {
+  if (!window.confirm(`Apagar ${f.nome}? A foto sai da referência.`)) return;
+  try { await api(`/api/fotos/${f.id}`, { method: "DELETE" }); toast(`${f.nome} apagada.`); await desenhar(); }
+  catch (e) { toast(e.message); }
 }
 
 // Topo do detalhe: os três selos são editáveis (spec item 8): Fotos, Etapa e Classificação.

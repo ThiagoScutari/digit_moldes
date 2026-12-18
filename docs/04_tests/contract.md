@@ -41,6 +41,7 @@ São 16 tipos e 2 marcas iniciais.
 - Concluir com obrigatória faltando: erro 409 que lista o que falta.
 - Concluir com tudo: status `completa`.
 - Apagar foto obrigatória de referência completa: status volta a `em_andamento`.
+- Apagar foto leva o original e a miniatura para `lixeira/`; foto inexistente: 404.
 - A mesma foto (mesmo sha256) enviada duas vezes na mesma referência: erro 409.
 - Painéis informados e uma foto da piloto: status `completa` sem concluir; tirar
   os painéis (e faltando obrigatória) volta a `em_andamento`.
