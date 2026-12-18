@@ -69,14 +69,15 @@ function montarLote(caixa) {
   const lista = (rot, itens) => itens.length ? h("p", { style: "margin:4px 0" }, h("b", {}, `${rot} (${itens.length}): `), itens.join(", ")) : null;
   const mostrar = (r) => {
     const dia = (iso) => new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
-    saida.replaceChildren(
+    saida.replaceChildren(...[
       h("p", { style: "margin:4px 0" }, h("b", {}, r.simulado ? `Prévia: ${r.aplicadas.length} referência(s) vão mudar.` : `${r.aplicadas.length} referência(s) atualizada(s).`)),
       lista(r.simulado ? "Vão mudar" : "Mudaram", r.aplicadas.map((a) => `${a.cod} (${a.de} → ${dia(a.em)})`)),
       lista("Já estavam lá", r.ja_estavam),
       lista("Já estão adiante, ficam como estão", r.adiante.map((a) => `${a.cod} (${a.etapa})`)),
       lista("Não existem no app", r.nao_encontradas),
       lista("Repetidas na lista", r.repetidas),
-      r.invalidos.length ? h("p", { class: "erro", style: "margin:4px 0" }, `Inválidos: ${r.invalidos.join(", ")}`) : null);
+      r.invalidos.length ? h("p", { class: "erro", style: "margin:4px 0" }, `Inválidos: ${r.invalidos.join(", ")}`) : null,
+    ].filter(Boolean));  // replaceChildren escreve "null" na tela
   };
   const aplicar = h("button", { class: "btn btn-pri btn-sm", type: "button", disabled: true, onclick: async () => {
     if (chave() !== conferido) { aplicar.disabled = true; return; }
